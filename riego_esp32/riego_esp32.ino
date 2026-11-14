@@ -1,5 +1,6 @@
 // Riego automático: ESP32 + sensor de humedad capacitivo + relé + bomba + WiFi
 // Sensor AOUT -> GPIO32 (ADC1)   Relé IN -> GPIO16
+// Portón: motor 28BYJ-48 con driver ULN2003 -> IN1=GPIO18 IN2=GPIO19 IN3=GPIO21 IN4=GPIO22
 // Desde el celular: abrir http://riego.local  (o la IP que muestra el Monitor Serie)
 //
 // WiFi: si no encuentra la red guardada, crea la red "Riego-Config".
@@ -10,6 +11,7 @@
 #include <WebServer.h>
 #include <ESPmDNS.h>
 #include <WiFiManager.h>   // librería "WiFiManager" de tzapu
+#include <AccelStepper.h>  // librería "AccelStepper"
 
 #include "secrets.h"  // copiar secrets.h.example como secrets.h
 const char* PORTAL_NOMBRE = "Riego-Config";
@@ -33,6 +35,45 @@ const unsigned long RIEGO_MAX_MS = 30UL * 1000;  // seguridad: máx 30 s seguido
 const unsigned long PAUSA_MS     = 10UL * 1000;  // espera tras riego para que el agua se absorba
 const unsigned long MANUAL_MS    = 10UL * 1000;  // duración de un riego manual desde el celular
 
+// --- PORTÓN (motor paso a paso 28BYJ-48 + ULN2003) ---
+const int PIN_IN1 = 18, PIN_IN2 = 19, PIN_IN3 = 21, PIN_IN4 = 22;
+const long PASOS_POR_VUELTA = 4096;               // 28BYJ-48 en medio paso
+const long PASOS_RECORRIDO  = 2 * PASOS_POR_VUELTA; // largo del portón: 2 vueltas
+const float VELOCIDAD_MAX   = 800;                // pasos/seg (más de ~1000 pierde pasos)
+const float ACELERACION     = 400;                // pasos/seg²
+// Al encender se asume que el portón está CERRADO (posición 0)
+
+// AccelStepper usa el orden IN1, IN3, IN2, IN4 para el ULN2003
+AccelStepper porton(AccelStepper::HALF4WIRE, PIN_IN1, PIN_IN3, PIN_IN2, PIN_IN4);
+bool motorActivo = false;
+
+void moverPorton(long destino) {
+  porton.enableOutputs();
+  porton.moveTo(destino);
+  motorActivo = true;
+}
+
+void pararPorton() {
+  porton.stop();   // frena con desaceleración
+}
+
+void atenderPorton() {
+  if (!motorActivo) return;
+  porton.run();
+  if (porton.distanceToGo() == 0) {
+    porton.disableOutputs();   // apaga las bobinas para que el motor no caliente
+    motorActivo = false;
+  }
+}
+
+const char* estadoPorton() {
+  if (porton.distanceToGo() > 0) return "abriendo";
+  if (porton.distanceToGo() < 0) return "cerrando";
+  if (porton.currentPosition() <= 0) return "cerrado";
+  if (porton.currentPosition() >= PASOS_RECORRIDO) return "abierto";
+  return "detenido";
+}
+
 WebServer server(80);
 
 bool bombaEncendida = false;
@@ -53,7 +94,7 @@ void setBomba(bool on, unsigned long duracion = RIEGO_MAX_MS) {
 
 void leerHumedad() {
   long suma = 0;
-  for (int i = 0; i < 10; i++) { suma += analogRead(PIN_SENSOR); delay(5); }
+  for (int i = 0; i < 10; i++) { suma += analogRead(PIN_SENSOR); }
   adcCrudo = suma / 10;
   humedad = constrain(map(adcCrudo, VALOR_SECO, VALOR_MOJADO, 0, 100), 0, 100);
   Serial.printf("ADC=%d  humedad=%d%%  bomba=%s  modo=%s\n", adcCrudo, humedad,
@@ -83,11 +124,20 @@ const char PAGINA[] PROGMEM = R"HTML(
  <button class="off" onclick="cmd('parar')">Parar</button>
  <button class="mode" onclick="cmd('modo')">Cambiar modo auto/manual</button>
  <p style="color:#888;font-size:13px">ADC: <span id="a">--</span></p>
+</div>
+<div class="card" style="margin-top:16px">
+ <h2>🚪 Portón</h2>
+ <div class="st">Estado: <b id="pe">--</b></div>
+ <div class="bar"><div class="fill" id="pf" style="width:0;background:#a73"></div></div>
+ <button class="on" onclick="cmd('abrir')">Abrir</button>
+ <button class="on" onclick="cmd('cerrar')">Cerrar</button>
+ <button class="off mode" onclick="cmd('detener')">Detener</button>
 </div><script>
 async function act(){
  try{const r=await fetch('/estado');const d=await r.json();
   h.textContent=d.humedad+'%';f.style.width=d.humedad+'%';
   b.textContent=d.bomba?'ENCENDIDA':'apagada';m.textContent=d.auto?'AUTO':'MANUAL';a.textContent=d.adc;
+  pe.textContent=d.porton.toUpperCase();pf.style.width=d.abierto+'%';
  }catch(e){h.textContent='sin conexión';}
 }
 async function cmd(c){await fetch('/'+c,{method:'POST'});act();}
@@ -96,9 +146,12 @@ act();setInterval(act,2000);
 )HTML";
 
 void enviarEstado() {
-  char json[96];
-  snprintf(json, sizeof(json), "{\"humedad\":%d,\"adc\":%d,\"bomba\":%s,\"auto\":%s}",
-           humedad, adcCrudo, bombaEncendida ? "true" : "false", modoAuto ? "true" : "false");
+  char json[160];
+  long abierto = constrain(porton.currentPosition() * 100 / PASOS_RECORRIDO, 0, 100);
+  snprintf(json, sizeof(json),
+           "{\"humedad\":%d,\"adc\":%d,\"bomba\":%s,\"auto\":%s,\"porton\":\"%s\",\"abierto\":%ld}",
+           humedad, adcCrudo, bombaEncendida ? "true" : "false", modoAuto ? "true" : "false",
+           estadoPorton(), abierto);
   server.send(200, "application/json", json);
 }
 
@@ -114,6 +167,9 @@ void iniciarServidor() {
   server.on("/regar", HTTP_POST, [] { setBomba(true, MANUAL_MS); enviarEstado(); });
   server.on("/parar", HTTP_POST, [] { setBomba(false); enviarEstado(); });
   server.on("/modo",  HTTP_POST, [] { modoAuto = !modoAuto; enviarEstado(); });
+  server.on("/abrir",   HTTP_POST, [] { moverPorton(PASOS_RECORRIDO); enviarEstado(); });
+  server.on("/cerrar",  HTTP_POST, [] { moverPorton(0); enviarEstado(); });
+  server.on("/detener", HTTP_POST, [] { pararPorton(); enviarEstado(); });
   server.begin();
   servidorIniciado = true;
 }
@@ -154,11 +210,16 @@ void setup() {
   analogSetPinAttenuation(PIN_SENSOR, ADC_11db);
 
   pinMode(PIN_BOTON_BOOT, INPUT_PULLUP);
+  porton.setMaxSpeed(VELOCIDAD_MAX);
+  porton.setAcceleration(ACELERACION);
+  porton.setCurrentPosition(0);   // se asume cerrado al encender
+  porton.disableOutputs();
   conectarWiFi();
 }
 
 void loop() {
   revisarBotonReset();
+  atenderPorton();
 
   if (servidorIniciado) {
     server.handleClient();

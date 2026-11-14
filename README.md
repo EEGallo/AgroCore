@@ -63,6 +63,21 @@ Hay **dos circuitos separados**: el de control (ESP32, sensor y relé) y el de p
 
 Se usa **NO** (normalmente abierto): si el ESP32 se apaga o se reinicia, la bomba queda apagada.
 
+#### Portón corredizo (motor paso a paso 28BYJ-48 + ULN2003)
+
+El motor se enchufa al conector blanco del módulo ULN2003.
+
+| Módulo ULN2003 | Pin del ESP32 |
+|---|---|
+| IN1 | **GPIO18** |
+| IN2 | **GPIO19** |
+| IN3 | **GPIO21** |
+| IN4 | **GPIO22** |
+| + (5V) | VIN (5V) |
+| − (GND) | GND |
+
+El motor consume unos 240 mA. Si la placa se reinicia cuando arranca, alimentar el ULN2003 con una fuente de 5V aparte, uniendo su GND con el GND del ESP32. No usar la pila de 9V.
+
 ### ⚠️ Errores que ya cometimos (para no repetirlos)
 
 - **La pila nunca va al VCC del relé ni a ningún pin del ESP32.** Solo alimenta la bomba, pasando por COM/NO del relé.
@@ -128,6 +143,15 @@ La página muestra la humedad, el estado de la bomba y el modo, con botones para
 - **Cambiar modo** AUTO / MANUAL (en MANUAL solo riega con el botón)
 
 La página no tiene contraseña: cualquiera conectado a la red puede usarla.
+
+### Portón
+
+En la página web hay una tarjeta **Portón** con botones **Abrir**, **Cerrar** y **Detener**, el estado y una barra con cuánto está abierto.
+
+- Al encender, el ESP32 **supone que el portón está cerrado** (no hay sensores de fin de recorrido). Si se corta la luz a mitad de camino, cerrarlo a mano antes de encender.
+- El recorrido completo es `PASOS_RECORRIDO` (2 vueltas, unos 12 segundos). Se ajusta al principio del código según el largo del portón.
+- Con el motor quieto se corta la corriente de las bobinas para que no se caliente.
+- Requiere la librería **AccelStepper** (`arduino-cli lib install AccelStepper`).
 
 ### Si la placa se reinicia cuando arranca la bomba
 
