@@ -12,6 +12,7 @@
 #include <ESPmDNS.h>
 #include <WiFiManager.h>   // librería "WiFiManager" de tzapu
 #include <AccelStepper.h>  // librería "AccelStepper"
+#include "mapa_web.h"      // mapa de la finca (se genera con mapa/generar_header.py)
 
 #include "secrets.h"  // copiar secrets.h.example como secrets.h
 const char* PORTAL_NOMBRE = "Riego-Config";
@@ -30,6 +31,7 @@ const int VALOR_MOJADO = 1280;  // lectura con sensor en un vaso de agua
 
 const int UMBRAL_ENCENDER = 35; // % humedad: por debajo, riega
 const int UMBRAL_APAGAR   = 60; // % humedad: por encima, deja de regar
+const int UMBRAL_HUMEDO   = 60; // % humedad: desde acá la parcela se pinta como regada en el mapa
 
 const unsigned long RIEGO_MAX_MS = 30UL * 1000;  // seguridad: máx 30 s seguidos
 const unsigned long PAUSA_MS     = 10UL * 1000;  // espera tras riego para que el agua se absorba
@@ -106,40 +108,86 @@ void leerHumedad() {
 const char PAGINA[] PROGMEM = R"HTML(
 <!doctype html><html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Riego</title>
+<title>AgroCore · Finca Abuelo Nito</title>
 <style>
- body{font-family:sans-serif;background:#eef5ee;margin:0;padding:16px;text-align:center;color:#223}
- .card{background:#fff;border-radius:16px;padding:20px;max-width:360px;margin:auto;box-shadow:0 2px 8px #0002}
- .big{font-size:64px;font-weight:bold;margin:8px 0}
- .bar{height:16px;background:#ddd;border-radius:8px;overflow:hidden}
- .fill{height:100%;background:#3a8;transition:width .5s}
- button{font-size:18px;padding:12px;margin:6px;border:0;border-radius:10px;width:45%;color:#fff}
- .on{background:#28a}.off{background:#c44}.mode{background:#777;width:94%}
- .st{margin:12px 0;font-size:18px}
-</style></head><body><div class="card">
- <h2>💧 Riego</h2>
- <div class="big" id="h">--%</div>
- <div class="bar"><div class="fill" id="f" style="width:0"></div></div>
- <div class="st">Bomba: <b id="b">--</b> · Modo: <b id="m">--</b></div>
- <button class="on" onclick="cmd('regar')">Regar 10 s</button>
- <button class="off" onclick="cmd('parar')">Parar</button>
- <button class="mode" onclick="cmd('modo')">Cambiar modo auto/manual</button>
- <p style="color:#888;font-size:13px">ADC: <span id="a">--</span></p>
-</div>
-<div class="card" style="margin-top:16px">
- <h2>🚪 Portón</h2>
- <div class="st">Estado: <b id="pe">--</b></div>
- <div class="bar"><div class="fill" id="pf" style="width:0;background:#a73"></div></div>
- <button class="on" onclick="cmd('abrir')">Abrir</button>
- <button class="on" onclick="cmd('cerrar')">Cerrar</button>
- <button class="off mode" onclick="cmd('detener')">Detener</button>
-</div><script>
+ :root{--bg:#eef3ef;--card:#fff;--fg:#1d2a24;--muted:#5b6b63;--line:#d5e0da;--verde:#3a8f55;--agua:#2f7fc1;--porton:#c9802c;--rojo:#c4473a}
+ *{box-sizing:border-box}
+ html,body{height:100%;margin:0}
+ body{font-family:system-ui,"Segoe UI",sans-serif;background:var(--bg);color:var(--fg);display:flex;flex-direction:column}
+ header{display:flex;align-items:center;gap:14px;padding:10px 20px;background:var(--card);border-bottom:1px solid var(--line)}
+ .marca{display:flex;align-items:center;gap:12px}
+ .marca b{font-size:24px;letter-spacing:.5px}.marca b span{color:var(--verde)}
+ .marca small{display:block;font-size:12px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase}
+ #conn{margin-left:auto;font-size:13px;color:var(--muted)}
+ main{flex:1;min-height:0;display:grid;gap:16px;padding:16px;grid-template-columns:minmax(0,2.4fr) minmax(300px,1fr);grid-template-rows:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"mapa riego" "mapa porton"}
+ .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;display:flex;flex-direction:column;gap:10px;min-height:0}
+ .card h2{margin:0;font-size:16px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);font-weight:600}
+ #c-mapa{grid-area:mapa;padding:12px}#c-riego{grid-area:riego}#c-porton{grid-area:porton}
+ #c-mapa .top{display:flex;justify-content:space-between;align-items:center;padding:0 6px}
+ #c-mapa a{font-size:13px;color:var(--agua)}
+ iframe{flex:1;width:100%;border:0;border-radius:10px;min-height:0}
+ .big{font-size:56px;font-weight:700;line-height:1}
+ .bar{height:14px;background:var(--line);border-radius:7px;overflow:hidden}
+ .fill{height:100%;background:var(--verde);transition:width .5s}
+ .st{font-size:15px}
+ .btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto}
+ button{flex:1 1 40%;font-size:16px;padding:11px;border:0;border-radius:10px;color:#fff;cursor:pointer}
+ button:focus-visible{outline:3px solid var(--fg);outline-offset:2px}
+ .on{background:var(--agua)}.off{background:var(--rojo)}.mode{background:#6b7780;flex-basis:100%}.gate{background:var(--porton)}
+ .muted{color:var(--muted);font-size:13px}
+ @media (max-width:900px){main{grid-template-columns:1fr;grid-template-rows:auto;grid-template-areas:"riego" "porton" "mapa"}#c-mapa{height:75vh}}
+</style></head><body>
+<header>
+ <div class="marca">
+  <svg width="44" height="44" viewBox="0 0 64 64" aria-hidden="true">
+   <circle cx="32" cy="32" r="30" fill="#3a8f55"/>
+   <path d="M32 50V26" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+   <path d="M32 34c-10 0-14-8-14-14 8 0 14 4 14 14z" fill="#cde8d4"/>
+   <path d="M32 30c0-10 6-15 14-15 0 8-4 15-14 15z" fill="#fff"/>
+   <path d="M44 38c0 0-6 7-6 11a6 6 0 0 0 12 0c0-4-6-11-6-11z" fill="#7cc0f0"/>
+   <path d="M14 50h36" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+  </svg>
+  <div><b>Agro<span>Core</span></b><small>Finca Abuelo Nito</small></div>
+ </div>
+ <div id="conn">conectando…</div>
+</header>
+<main>
+ <section class="card" id="c-mapa">
+  <div class="top"><h2>Mapa de la finca</h2><a href="/mapa" target="_blank">Pantalla completa ↗</a></div>
+  <iframe src="/mapa?embed=1" title="Mapa de la finca"></iframe>
+ </section>
+ <section class="card" id="c-riego">
+  <h2>💧 Riego · Parcela 1 Pinot Noir</h2>
+  <div class="big" id="h">--%</div>
+  <div class="bar"><div class="fill" id="f" style="width:0"></div></div>
+  <div class="st">Bomba: <b id="b">--</b> · Modo: <b id="m">--</b></div>
+  <div class="muted">ADC: <span id="a">--</span></div>
+  <div class="btns">
+   <button class="on" onclick="cmd('regar')">Regar 10 s</button>
+   <button class="off" onclick="cmd('parar')">Parar</button>
+   <button class="mode" onclick="cmd('modo')">Cambiar modo auto/manual</button>
+  </div>
+ </section>
+ <section class="card" id="c-porton">
+  <h2>🚪 Portón</h2>
+  <div class="big" id="pe" style="font-size:36px">--</div>
+  <div class="bar"><div class="fill" id="pf" style="width:0;background:var(--porton)"></div></div>
+  <div class="muted"><span id="pp">0</span>% abierto</div>
+  <div class="btns">
+   <button class="gate" onclick="cmd('abrir')">Abrir</button>
+   <button class="gate" onclick="cmd('cerrar')">Cerrar</button>
+   <button class="off mode" onclick="cmd('detener')">Detener</button>
+  </div>
+ </section>
+</main>
+<script>
 async function act(){
  try{const r=await fetch('/estado');const d=await r.json();
   h.textContent=d.humedad+'%';f.style.width=d.humedad+'%';
   b.textContent=d.bomba?'ENCENDIDA':'apagada';m.textContent=d.auto?'AUTO':'MANUAL';a.textContent=d.adc;
-  pe.textContent=d.porton.toUpperCase();pf.style.width=d.abierto+'%';
- }catch(e){h.textContent='sin conexión';}
+  pe.textContent=d.porton.toUpperCase();pf.style.width=d.abierto+'%';pp.textContent=d.abierto;
+  conn.textContent='● en línea · '+new Date().toLocaleTimeString();conn.style.color='var(--verde)';
+ }catch(e){conn.textContent='● sin conexión';conn.style.color='var(--rojo)';}
 }
 async function cmd(c){await fetch('/'+c,{method:'POST'});act();}
 act();setInterval(act,2000);
@@ -153,7 +201,80 @@ void enviarEstado() {
            "{\"humedad\":%d,\"adc\":%d,\"bomba\":%s,\"auto\":%s,\"porton\":\"%s\",\"abierto\":%ld}",
            humedad, adcCrudo, bombaEncendida ? "true" : "false", modoAuto ? "true" : "false",
            estadoPorton(), abierto);
+  server.sendHeader("Access-Control-Allow-Origin", "*");  // lo usa también el mapa abierto como archivo
   server.send(200, "application/json", json);
+}
+
+// --- PARCELAS (mapa en mapa/index.html) ---
+// El ESP32 guarda en memoria qué parcelas (1..34) están regadas.
+// GET  /parcelas                      -> {"regadas":[1,5,12]}
+// POST /parcelas/marcar?id=N&regada=1 -> marca (regada=0 desmarca)
+// POST /parcelas/limpiar              -> desmarca todas
+// Se pierde al reiniciar. Falta asociarlo a válvulas reales cuando existan.
+const int CANT_PARCELAS = 34;
+uint64_t parcelasRegadas = 0;   // bit (id-1) = 1 si está regada
+
+// Sensores de humedad vinculados a parcelas del mapa.
+// Para sumar un sensor: agregar una línea {id de parcela, pin ADC1 (32-39)}.
+// Las parcelas con sensor se pintan solas; las demás se marcan a mano en el mapa.
+struct SensorParcela { int parcela; int pin; int humedad; };
+SensorParcela sensores[] = {
+  {1, PIN_SENSOR, 0},   // Parcela 1 - Pinot Noir
+};
+const int CANT_SENSORES = sizeof(sensores) / sizeof(sensores[0]);
+
+void actualizarParcelasConSensor() {
+  for (int i = 0; i < CANT_SENSORES; i++) {
+    // el sensor principal ya se lee en leerHumedad(); los demás se leen acá
+    int h = humedad;
+    if (sensores[i].pin != PIN_SENSOR) {
+      long suma = 0;
+      for (int k = 0; k < 10; k++) suma += analogRead(sensores[i].pin);
+      h = constrain(map(suma / 10, VALOR_SECO, VALOR_MOJADO, 0, 100), 0, 100);
+    }
+    sensores[i].humedad = h;
+    uint64_t bit = 1ULL << (sensores[i].parcela - 1);
+    if (h >= UMBRAL_HUMEDO) parcelasRegadas |= bit;
+    else                    parcelasRegadas &= ~bit;
+  }
+}
+
+bool tieneSensor(int id) {
+  for (int i = 0; i < CANT_SENSORES; i++) if (sensores[i].parcela == id) return true;
+  return false;
+}
+
+void enviarParcelas() {
+  String json = "{\"regadas\":[";
+  bool primero = true;
+  for (int id = 1; id <= CANT_PARCELAS; id++) {
+    if (parcelasRegadas & (1ULL << (id - 1))) {
+      if (!primero) json += ',';
+      json += id;
+      primero = false;
+    }
+  }
+  json += "],\"sensores\":[";
+  for (int i = 0; i < CANT_SENSORES; i++) {
+    if (i) json += ',';
+    json += "{\"id\":" + String(sensores[i].parcela) + ",\"humedad\":" + String(sensores[i].humedad) + "}";
+  }
+  json += "],\"umbral\":" + String(UMBRAL_HUMEDO) + "}";
+  server.sendHeader("Access-Control-Allow-Origin", "*");  // el mapa puede abrirse desde otro origen
+  server.send(200, "application/json", json);
+}
+
+void marcarParcela() {
+  int id = server.arg("id").toInt();
+  if (id < 1 || id > CANT_PARCELAS) {
+    server.sendHeader("Access-Control-Allow-Origin", "*");
+    server.send(400, "application/json", "{\"error\":\"id invalido\"}");
+    return;
+  }
+  if (tieneSensor(id)) { enviarParcelas(); return; }  // la decide el sensor
+  if (server.arg("regada") == "0") parcelasRegadas &= ~(1ULL << (id - 1));
+  else                             parcelasRegadas |=  (1ULL << (id - 1));
+  enviarParcelas();
 }
 
 WiFiManager wm;
@@ -171,6 +292,11 @@ void iniciarServidor() {
   server.on("/abrir",   HTTP_POST, [] { moverPorton(PASOS_RECORRIDO); enviarEstado(); });
   server.on("/cerrar",  HTTP_POST, [] { moverPorton(0); enviarEstado(); });
   server.on("/detener", HTTP_POST, [] { pararPorton(); enviarEstado(); });
+  server.on("/mapa", [] { server.send_P(200, "text/html", MAPA_HTML); });
+  server.on("/parcelas.js", [] { server.send_P(200, "application/javascript", MAPA_PARCELAS_JS); });
+  server.on("/parcelas", HTTP_GET, enviarParcelas);
+  server.on("/parcelas/marcar", HTTP_POST, marcarParcela);
+  server.on("/parcelas/limpiar", HTTP_POST, [] { parcelasRegadas = 0; enviarParcelas(); });
   server.begin();
   servidorIniciado = true;
 }
@@ -247,6 +373,7 @@ void loop() {
   if (ahora - ultimaLectura < 1000) return;
   ultimaLectura = ahora;
   leerHumedad();
+  actualizarParcelasConSensor();
 
   if (bombaEncendida) {
     // El límite de tiempo aplica siempre, también en riego manual

@@ -144,6 +144,16 @@ La página muestra la humedad, el estado de la bomba y el modo, con botones para
 
 La página no tiene contraseña: cualquiera conectado a la red puede usarla.
 
+### Panel y mapa de la finca
+
+La página principal (http://riego.local) muestra el panel **AgroCore**: el mapa de la finca a la izquierda y los paneles de riego y portón a la derecha, pensado para un monitor 16:9.
+
+- El mapa está en `mapa/` (`index.html` y `parcelas.js`, con las 34 parcelas). También se abre solo en http://riego.local/mapa.
+- Las parcelas con sensor se pintan de azul cuando la humedad llega al 60%. Hoy el sensor está vinculado a la **Parcela 1 – Pinot Noir**. Para sumar sensores, agregar una línea en la lista `sensores[]` del código: `{parcela, pin}`.
+- Las parcelas sin sensor se marcan a mano tocándolas.
+- El portón se dibuja en el mapa y se mueve con el motor. Su ubicación se cambia en `PORTON`, en `mapa/index.html`.
+- **Después de modificar algo en `mapa/`, correr `python3 mapa/generar_header.py`** antes de cargar el programa: genera `riego_esp32/mapa_web.h`, que es la copia del mapa que sirve el ESP32.
+
 ### Portón
 
 En la página web hay una tarjeta **Portón** con botones **Abrir**, **Cerrar** y **Detener**, el estado y una barra con cuánto está abierto.
