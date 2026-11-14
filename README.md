@@ -74,14 +74,28 @@ Se usa **NO** (normalmente abierto): si el ESP32 se apaga o se reinicia, la bomb
 ### Cargar el programa
 
 1. Instalar el soporte de ESP32 en Arduino IDE ("esp32 by Espressif") o con `arduino-cli core install esp32:esp32`.
-2. Copiar `riego_esp32/secrets.h.example` como `riego_esp32/secrets.h` y poner el nombre exacto de la red WiFi (respetando mayúsculas) y la clave. Este archivo no se sube a git.
-3. Elegir la placa **ESP32 Dev Module**. Si la placa se reinicia con el error `partition table error`, usar **Flash Mode: DIO** y **Flash Frequency: 40 MHz**. Con `arduino-cli`:
+2. Instalar la librería **WiFiManager** (de tzapu) desde el gestor de librerías, o con `arduino-cli lib install WiFiManager`.
+3. Copiar `riego_esp32/secrets.h.example` como `riego_esp32/secrets.h` y poner la clave de la red de configuración `Riego-Config` (mínimo 8 caracteres). Este archivo no se sube a git.
+4. Elegir la placa **ESP32 Dev Module**. Si la placa se reinicia con el error `partition table error`, usar **Flash Mode: DIO** y **Flash Frequency: 40 MHz**. Con `arduino-cli`:
    ```
    arduino-cli compile --fqbn "esp32:esp32:esp32:FlashMode=dio,FlashFreq=40" -u -p /dev/ttyUSB0 riego_esp32
    ```
-4. Abrir el Monitor Serie a **115200** baudios.
+5. Abrir el Monitor Serie a **115200** baudios.
 
-La red WiFi tiene que ser de **2.4 GHz**.
+### Configurar o cambiar la red WiFi
+
+No hace falta volver a cargar el programa para cambiar de red:
+
+1. Si el ESP32 no encuentra la red guardada, crea su propia red WiFi **`Riego-Config`**.
+2. Conectarse a `Riego-Config` desde el celular (con la clave de `secrets.h`). Se abre sola una página; si no, entrar a **http://192.168.4.1**.
+3. Tocar **Configure WiFi**, elegir la red nueva (puede ser el hotspot de un celular) y escribir la clave.
+4. El ESP32 guarda la red y se conecta solo cada vez que arranca.
+
+Para cambiar de red a propósito: **mantener apretado el botón BOOT de la placa 5 segundos**. Borra la red guardada y vuelve a crear `Riego-Config`.
+
+Mientras `Riego-Config` está abierta, el riego automático sigue funcionando.
+
+La red WiFi tiene que ser de **2.4 GHz**. Si se usa el hotspot de un celular, desactivar la opción que lo apaga cuando no se usa.
 
 ### Calibrar el sensor
 
@@ -105,7 +119,7 @@ Todos estos valores se ajustan al principio de `riego_esp32.ino`.
 ### Uso desde el celular
 
 1. Conectar el celular a la misma red WiFi.
-2. Abrir **http://192.168.1.157** (IP fija, se cambia en `IP_FIJA` al principio del código) o **http://riego.local**.
+2. Abrir **http://riego.local**. Si no funciona (pasa en algunos Android), usar la IP que asigna la red: aparece en el Monitor Serie y en la lista de dispositivos conectados del router o del hotspot.
 
 La página muestra la humedad, el estado de la bomba y el modo, con botones para:
 

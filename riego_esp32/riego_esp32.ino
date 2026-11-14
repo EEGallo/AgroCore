@@ -1,21 +1,22 @@
 // Riego automático: ESP32 + sensor de humedad capacitivo + relé + bomba + WiFi
 // Sensor AOUT -> GPIO32 (ADC1)   Relé IN -> GPIO16
 // Desde el celular: abrir http://riego.local  (o la IP que muestra el Monitor Serie)
+//
+// WiFi: si no encuentra la red guardada, crea la red "Riego-Config".
+// Conectate a ella con el celular y elegí la nueva red. Mantener el botón BOOT
+// apretado 5 segundos borra la red guardada y vuelve a abrir "Riego-Config".
 
 #include <WiFi.h>
 #include <WebServer.h>
 #include <ESPmDNS.h>
+#include <WiFiManager.h>   // librería "WiFiManager" de tzapu
 
-// --- CONFIGURAR WiFi ---
 #include "secrets.h"  // copiar secrets.h.example como secrets.h
-const char* WIFI_SSID = WIFI_SSID_VALOR;
-const char* WIFI_PASS = WIFI_PASS_VALOR;
+const char* PORTAL_NOMBRE = "Riego-Config";
+const char* PORTAL_CLAVE  = PORTAL_CLAVE_VALOR;  // mínimo 8 caracteres
 
-// --- IP fija en la red local ---
-IPAddress IP_FIJA(192, 168, 1, 157);
-IPAddress GATEWAY(192, 168, 1, 1);     // IP del router
-IPAddress SUBRED(255, 255, 255, 0);
-IPAddress DNS(192, 168, 1, 1);
+const int PIN_BOTON_BOOT = 0;                     // botón BOOT de la placa
+const unsigned long BOTON_RESET_MS = 5000;
 
 const int PIN_SENSOR = 32;
 const int PIN_RELE   = 16;
@@ -101,16 +102,47 @@ void enviarEstado() {
   server.send(200, "application/json", json);
 }
 
+WiFiManager wm;
+bool servidorIniciado = false;
+
+void iniciarServidor() {
+  Serial.printf("Conectado a %s. Abrí http://%s o http://riego.local\n",
+                WiFi.SSID().c_str(), WiFi.localIP().toString().c_str());
+  MDNS.begin("riego");
+  server.on("/", [] { server.send_P(200, "text/html", PAGINA); });
+  server.on("/estado", enviarEstado);
+  server.on("/regar", HTTP_POST, [] { setBomba(true, MANUAL_MS); enviarEstado(); });
+  server.on("/parar", HTTP_POST, [] { setBomba(false); enviarEstado(); });
+  server.on("/modo",  HTTP_POST, [] { modoAuto = !modoAuto; enviarEstado(); });
+  server.begin();
+  servidorIniciado = true;
+}
+
 void conectarWiFi() {
   WiFi.mode(WIFI_STA);
-  if (!WiFi.config(IP_FIJA, GATEWAY, SUBRED, DNS)) Serial.println("No se pudo configurar la IP fija");
-  WiFi.begin(WIFI_SSID, WIFI_PASS);
-  Serial.print("Conectando a WiFi");
-  for (int i = 0; i < 40 && WiFi.status() != WL_CONNECTED; i++) { delay(500); Serial.print("."); }
-  if (WiFi.status() == WL_CONNECTED) {
-    Serial.printf("\nConectado. Abrí http://%s o http://riego.local\n", WiFi.localIP().toString().c_str());
+  wm.setConfigPortalBlocking(false);  // el riego sigue funcionando con el portal abierto
+  wm.setConnectTimeout(20);
+  if (wm.autoConnect(PORTAL_NOMBRE, PORTAL_CLAVE)) {
+    iniciarServidor();
   } else {
-    Serial.println("\nSin WiFi: el riego automático sigue funcionando igual.");
+    Serial.printf("Sin red guardada: conectate a la red WiFi \"%s\" para configurarla.\n", PORTAL_NOMBRE);
+  }
+}
+
+// Mantener BOOT apretado 5 s borra la red guardada y reinicia
+void revisarBotonReset() {
+  static unsigned long apretadoDesde = 0;
+  if (digitalRead(PIN_BOTON_BOOT) == LOW) {
+    if (apretadoDesde == 0) apretadoDesde = millis();
+    if (millis() - apretadoDesde >= BOTON_RESET_MS) {
+      Serial.println("Borrando red WiFi guardada...");
+      setBomba(false);
+      wm.resetSettings();
+      delay(500);
+      ESP.restart();
+    }
+  } else {
+    apretadoDesde = 0;
   }
 }
 
@@ -121,25 +153,24 @@ void setup() {
   finRiego = 0;
   analogSetPinAttenuation(PIN_SENSOR, ADC_11db);
 
+  pinMode(PIN_BOTON_BOOT, INPUT_PULLUP);
   conectarWiFi();
-  MDNS.begin("riego");
-
-  server.on("/", [] { server.send_P(200, "text/html", PAGINA); });
-  server.on("/estado", enviarEstado);
-  server.on("/regar", HTTP_POST, [] { setBomba(true, MANUAL_MS); enviarEstado(); });
-  server.on("/parar", HTTP_POST, [] { setBomba(false); enviarEstado(); });
-  server.on("/modo",  HTTP_POST, [] { modoAuto = !modoAuto; enviarEstado(); });
-  server.begin();
 }
 
 void loop() {
-  server.handleClient();
+  revisarBotonReset();
 
-  // Reconectar si se cae el WiFi
-  static unsigned long ultimoIntento = 0;
-  if (WiFi.status() != WL_CONNECTED && millis() - ultimoIntento > 30000) {
-    ultimoIntento = millis();
-    WiFi.reconnect();
+  if (servidorIniciado) {
+    server.handleClient();
+    // Reconectar si se cae el WiFi
+    static unsigned long ultimoIntento = 0;
+    if (WiFi.status() != WL_CONNECTED && millis() - ultimoIntento > 30000) {
+      ultimoIntento = millis();
+      WiFi.reconnect();
+    }
+  } else {
+    wm.process();  // atiende el portal "Riego-Config"
+    if (WiFi.status() == WL_CONNECTED) iniciarServidor();
   }
 
   unsigned long ahora = millis();
