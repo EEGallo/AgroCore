@@ -39,8 +39,8 @@ const unsigned long MANUAL_MS    = 10UL * 1000;  // duración de un riego manual
 const int PIN_IN1 = 18, PIN_IN2 = 19, PIN_IN3 = 21, PIN_IN4 = 22;
 const long PASOS_POR_VUELTA = 4096;               // 28BYJ-48 en medio paso
 const long PASOS_RECORRIDO  = 2 * PASOS_POR_VUELTA; // largo del portón: 2 vueltas
-const float VELOCIDAD_MAX   = 800;                // pasos/seg (más de ~1000 pierde pasos)
-const float ACELERACION     = 400;                // pasos/seg²
+const float VELOCIDAD_MAX   = 300;                // pasos/seg (más de ~1000 pierde pasos)
+const float ACELERACION     = 200;                // pasos/seg²
 // Al encender se asume que el portón está CERRADO (posición 0)
 
 // AccelStepper usa el orden IN1, IN3, IN2, IN4 para el ULN2003
@@ -97,8 +97,9 @@ void leerHumedad() {
   for (int i = 0; i < 10; i++) { suma += analogRead(PIN_SENSOR); }
   adcCrudo = suma / 10;
   humedad = constrain(map(adcCrudo, VALOR_SECO, VALOR_MOJADO, 0, 100), 0, 100);
-  Serial.printf("ADC=%d  humedad=%d%%  bomba=%s  modo=%s\n", adcCrudo, humedad,
-                bombaEncendida ? "ON" : "OFF", modoAuto ? "AUTO" : "MANUAL");
+  Serial.printf("ADC=%d  humedad=%d%%  bomba=%s  modo=%s  porton=%s pos=%ld\n", adcCrudo, humedad,
+                bombaEncendida ? "ON" : "OFF", modoAuto ? "AUTO" : "MANUAL",
+                estadoPorton(), porton.currentPosition());
 }
 
 // ---------- Página web ----------
@@ -220,6 +221,14 @@ void setup() {
 void loop() {
   revisarBotonReset();
   atenderPorton();
+
+  // Comandos por USB (Monitor Serie): a = abrir, c = cerrar, d = detener
+  if (Serial.available()) {
+    char c = Serial.read();
+    if (c == 'a') { Serial.println(">> Abrir portón");   moverPorton(PASOS_RECORRIDO); }
+    if (c == 'c') { Serial.println(">> Cerrar portón");  moverPorton(0); }
+    if (c == 'd') { Serial.println(">> Detener portón"); pararPorton(); }
+  }
 
   if (servidorIniciado) {
     server.handleClient();
