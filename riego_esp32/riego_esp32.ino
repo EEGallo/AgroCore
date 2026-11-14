@@ -11,6 +11,12 @@
 const char* WIFI_SSID = WIFI_SSID_VALOR;
 const char* WIFI_PASS = WIFI_PASS_VALOR;
 
+// --- IP fija en la red local ---
+IPAddress IP_FIJA(192, 168, 1, 157);
+IPAddress GATEWAY(192, 168, 1, 1);     // IP del router
+IPAddress SUBRED(255, 255, 255, 0);
+IPAddress DNS(192, 168, 1, 1);
+
 const int PIN_SENSOR = 32;
 const int PIN_RELE   = 16;
 const bool RELE_ACTIVO_BAJO = false;   // la mayoría de módulos relé se activan con LOW
@@ -97,6 +103,7 @@ void enviarEstado() {
 
 void conectarWiFi() {
   WiFi.mode(WIFI_STA);
+  if (!WiFi.config(IP_FIJA, GATEWAY, SUBRED, DNS)) Serial.println("No se pudo configurar la IP fija");
   WiFi.begin(WIFI_SSID, WIFI_PASS);
   Serial.print("Conectando a WiFi");
   for (int i = 0; i < 40 && WiFi.status() != WL_CONNECTED; i++) { delay(500); Serial.print("."); }

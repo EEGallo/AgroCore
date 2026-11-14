@@ -105,7 +105,7 @@ Todos estos valores se ajustan al principio de `riego_esp32.ino`.
 ### Uso desde el celular
 
 1. Conectar el celular a la misma red WiFi.
-2. Abrir **http://riego.local** o la IP que muestra el Monitor Serie (por ejemplo `http://192.168.1.157`).
+2. Abrir **http://192.168.1.157** (IP fija, se cambia en `IP_FIJA` al principio del código) o **http://riego.local**.
 
 La página muestra la humedad, el estado de la bomba y el modo, con botones para:
 
