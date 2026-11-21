@@ -114,6 +114,15 @@
   .sigue h4 { margin:0 0 6px; font-size:30px; }
   .sigue p { margin:0; font-size:22px; color:var(--muted); line-height:1.35; }
 
+  /* QR */
+  .qr-portada { position:absolute; right:72px; bottom:96px; background:#fff; border:1px solid var(--line); border-radius:18px; padding:10px 10px 14px; font-size:18px; font-weight:600; display:flex; flex-direction:column; align-items:center; gap:4px; }
+  .qr-portada svg { width:170px; height:170px; display:block; }
+  .qr-final { align-items:center; gap:80px; }
+  .qr-caja { flex:none; padding:14px; }
+  .qr-caja svg { width:470px; height:470px; display:block; }
+  .qr-url { font-size:40px; font-weight:700; color:var(--verde); margin-bottom:36px; }
+  .esq-movil, .solo-v { display:none; }
+
   /* Barra inferior */
   #pie { position:absolute; left:0; right:0; bottom:0; height:56px; display:flex; align-items:center; gap:16px; padding:0 28px; background:var(--card); border-top:1px solid var(--line); font-size:17px; color:var(--muted); z-index:5; }
   #pie .marca { display:flex; align-items:center; gap:10px; font-weight:700; color:var(--fg); font-size:19px; }
@@ -125,9 +134,62 @@
   #vivo { font:inherit; font-size:16px; padding:7px 14px; border-radius:99px; border:1px solid var(--line); background:#fff; cursor:pointer; color:var(--fg); display:flex; align-items:center; gap:8px; }
   #vivo i { width:10px; height:10px; border-radius:50%; background:#9aa7a0; }
   #vivo.ok i { background:var(--verde); } #vivo.falla i { background:var(--rojo); }
+
+  /* ---------- Vertical (celular): todas las diapositivas en una página con scroll ---------- */
+  @media (orientation:portrait) {
+    html, body { height:auto; overflow:visible; background:var(--bg); }
+    #escenario { position:static; width:100%; height:auto; transform:none !important; overflow:visible; padding-bottom:56px; }
+    .diapo { position:static; opacity:1; visibility:visible; padding:30px 16px; border-bottom:1px solid var(--line); }
+    .cab { gap:10px; margin-bottom:14px; } .cab .n { font-size:14px; }
+    h2 { font-size:30px; } .sub { font-size:17px; margin:-4px 0 18px; }
+    .cuerpo { flex-direction:column; gap:14px !important; } .cuerpo > * { flex:none !important; }
+    .card { padding:18px; gap:12px; border-radius:16px; } .card h3 { font-size:14px; }
+    .big { font-size:60px; } #p-estado { font-size:44px !important; } .st { font-size:17px; }
+    button.acc { font-size:17px; padding:13px; }
+    .marca-umbral span { font-size:12px; }
+    .marca-umbral:nth-of-type(2) span { transform:translateX(-92%); } .marca-umbral:nth-of-type(3) span { transform:translateX(-8%); }
+    .reglas { grid-template-columns:1fr 1fr; gap:10px; margin-top:14px; } .regla { font-size:15px; padding:12px 14px; } .regla b { font-size:19px; }
+    #maceta, #porton-svg { height:auto; } #grafico { height:140px; }
+
+    #d1 { min-height:100svh; padding:40px 20px 80px; }
+    #d1 > svg { width:120px; height:120px; } #d1 h1 { font-size:68px; margin-top:16px; }
+    #d1 .finca { font-size:15px; letter-spacing:.18em; } #d1 .lema { font-size:21px; margin-top:28px; }
+    #d1 .pista, .qr-portada { display:none; }
+
+    .tres { grid-template-columns:1fr; gap:14px; } .tres .card { padding:22px; gap:10px; }
+    .tres .icono { width:76px; height:76px; border-radius:20px; margin:0; } .tres .icono svg { width:46px; height:46px; }
+    .tres h4 { font-size:27px; } .tres p { font-size:18px; } .tres .dato { font-size:17px; margin-top:6px; }
+
+    .esq-grande { display:none; } .esq-movil { display:flex; flex-direction:column; gap:12px; }
+    .esq-movil .fila { display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:20px; }
+    .esq-movil .pz { border:2px solid var(--line); border-radius:10px; padding:7px 12px; font-size:17px; font-weight:700; background:#fff; }
+    .esq-movil .pz.esp { background:var(--verde); border-color:var(--verde); color:#fff; }
+    .esq-movil small { font-size:15px; color:var(--muted); }
+
+    .mapa-card { overflow-x:auto; } #mapa { width:820px; height:auto; max-width:none; }
+    .mapa-nota::before { content:"Deslizá el mapa hacia los costados para verlo entero. "; }
+    .ley { font-size:17px; } #m-hum { font-size:56px !important; }
+
+    .tel { width:300px; } .tel .pant { height:auto; }
+    .pasos { gap:14px; } .pasos li { font-size:17px; gap:12px; } .pasos small { font-size:14px; }
+    .pasos li::before { width:34px; height:34px; font-size:16px; } code { overflow-wrap:anywhere; }
+
+    .sigue { grid-template-columns:1fr; gap:12px; } .sigue .card { padding:18px; gap:16px; }
+    .sigue .icono { width:64px; height:64px; border-radius:18px; } .sigue .icono svg { width:38px; height:38px; }
+    .sigue h4 { font-size:21px; } .sigue p { font-size:16px; }
+
+    .solo-h { display:none !important; } .solo-v { display:inline; }
+    .qr-final { align-items:stretch; } .qr-caja { align-self:center; } .qr-caja svg { width:240px; height:240px; }
+    .qr-url { font-size:21px; margin-bottom:0; overflow-wrap:anywhere; text-align:center; }
+
+    #pie { position:fixed; height:52px; padding:0 16px; } #pie .marca { margin-right:auto; }
+    #puntos, .nav, #cuenta { display:none; }
+  }
 </style>
 </head>
 <body>
+<!-- Código QR de https://eegallo.github.io/AgroCore/presentacion/ (si cambia la dirección hay que regenerarlo) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><g id="qr"><rect x="-4" y="-4" width="41" height="41" fill="#fff"/><path fill="#1d2a24" d="M0 0h7v1h-7zM9 0h1v1h-1zM11 0h1v1h-1zM14 0h2v1h-2zM18 0h2v1h-2zM21 0h3v1h-3zM26 0h7v1h-7zM0 1h1v1h-1zM6 1h1v1h-1zM9 1h1v1h-1zM11 1h2v1h-2zM15 1h3v1h-3zM20 1h4v1h-4zM26 1h1v1h-1zM32 1h1v1h-1zM0 2h1v1h-1zM2 2h3v1h-3zM6 2h1v1h-1zM9 2h1v1h-1zM12 2h1v1h-1zM14 2h4v1h-4zM20 2h1v1h-1zM23 2h1v1h-1zM26 2h1v1h-1zM28 2h3v1h-3zM32 2h1v1h-1zM0 3h1v1h-1zM2 3h3v1h-3zM6 3h1v1h-1zM13 3h1v1h-1zM15 3h1v1h-1zM17 3h1v1h-1zM19 3h1v1h-1zM22 3h1v1h-1zM26 3h1v1h-1zM28 3h3v1h-3zM32 3h1v1h-1zM0 4h1v1h-1zM2 4h3v1h-3zM6 4h1v1h-1zM12 4h1v1h-1zM16 4h1v1h-1zM19 4h1v1h-1zM21 4h1v1h-1zM23 4h1v1h-1zM26 4h1v1h-1zM28 4h3v1h-3zM32 4h1v1h-1zM0 5h1v1h-1zM6 5h1v1h-1zM8 5h1v1h-1zM10 5h1v1h-1zM17 5h1v1h-1zM20 5h3v1h-3zM24 5h1v1h-1zM26 5h1v1h-1zM32 5h1v1h-1zM0 6h7v1h-7zM8 6h1v1h-1zM10 6h1v1h-1zM12 6h1v1h-1zM14 6h1v1h-1zM16 6h1v1h-1zM18 6h1v1h-1zM20 6h1v1h-1zM22 6h1v1h-1zM24 6h1v1h-1zM26 6h7v1h-7zM11 7h2v1h-2zM14 7h1v1h-1zM17 7h1v1h-1zM19 7h4v1h-4zM0 8h1v1h-1zM3 8h1v1h-1zM5 8h2v1h-2zM8 8h3v1h-3zM12 8h1v1h-1zM14 8h2v1h-2zM18 8h4v1h-4zM23 8h3v1h-3zM27 8h1v1h-1zM0 9h1v1h-1zM2 9h1v1h-1zM5 9h1v1h-1zM7 9h1v1h-1zM12 9h1v1h-1zM16 9h1v1h-1zM20 9h1v1h-1zM24 9h4v1h-4zM31 9h2v1h-2zM5 10h2v1h-2zM9 10h1v1h-1zM11 10h1v1h-1zM16 10h2v1h-2zM19 10h4v1h-4zM25 10h4v1h-4zM30 10h1v1h-1zM32 10h1v1h-1zM0 11h3v1h-3zM5 11h1v1h-1zM9 11h2v1h-2zM12 11h1v1h-1zM14 11h1v1h-1zM16 11h2v1h-2zM19 11h4v1h-4zM28 11h2v1h-2zM31 11h1v1h-1zM0 12h2v1h-2zM6 12h3v1h-3zM11 12h2v1h-2zM19 12h1v1h-1zM21 12h1v1h-1zM24 12h4v1h-4zM29 12h1v1h-1zM32 12h1v1h-1zM0 13h2v1h-2zM3 13h2v1h-2zM7 13h1v1h-1zM12 13h2v1h-2zM15 13h2v1h-2zM22 13h1v1h-1zM24 13h1v1h-1zM26 13h1v1h-1zM28 13h1v1h-1zM31 13h2v1h-2zM0 14h3v1h-3zM4 14h3v1h-3zM8 14h2v1h-2zM12 14h3v1h-3zM20 14h2v1h-2zM23 14h1v1h-1zM25 14h4v1h-4zM30 14h2v1h-2zM1 15h1v1h-1zM4 15h1v1h-1zM9 15h1v1h-1zM12 15h1v1h-1zM15 15h1v1h-1zM17 15h1v1h-1zM19 15h1v1h-1zM21 15h3v1h-3zM26 15h1v1h-1zM29 15h1v1h-1zM31 15h1v1h-1zM2 16h1v1h-1zM6 16h1v1h-1zM14 16h1v1h-1zM17 16h1v1h-1zM19 16h3v1h-3zM24 16h1v1h-1zM26 16h1v1h-1zM28 16h1v1h-1zM31 16h1v1h-1zM4 17h1v1h-1zM7 17h3v1h-3zM14 17h1v1h-1zM16 17h1v1h-1zM23 17h3v1h-3zM27 17h1v1h-1zM29 17h1v1h-1zM0 18h2v1h-2zM4 18h6v1h-6zM12 18h1v1h-1zM18 18h1v1h-1zM20 18h2v1h-2zM25 18h2v1h-2zM30 18h3v1h-3zM0 19h1v1h-1zM2 19h3v1h-3zM7 19h1v1h-1zM10 19h3v1h-3zM15 19h4v1h-4zM20 19h3v1h-3zM24 19h2v1h-2zM27 19h1v1h-1zM31 19h2v1h-2zM0 20h1v1h-1zM2 20h1v1h-1zM4 20h1v1h-1zM6 20h1v1h-1zM11 20h1v1h-1zM13 20h2v1h-2zM16 20h3v1h-3zM21 20h5v1h-5zM31 20h2v1h-2zM1 21h1v1h-1zM3 21h3v1h-3zM9 21h3v1h-3zM14 21h3v1h-3zM18 21h3v1h-3zM24 21h3v1h-3zM30 21h3v1h-3zM0 22h2v1h-2zM3 22h1v1h-1zM6 22h1v1h-1zM11 22h1v1h-1zM13 22h3v1h-3zM18 22h1v1h-1zM20 22h3v1h-3zM24 22h1v1h-1zM26 22h1v1h-1zM28 22h2v1h-2zM32 22h1v1h-1zM1 23h2v1h-2zM4 23h2v1h-2zM7 23h4v1h-4zM14 23h1v1h-1zM16 23h1v1h-1zM18 23h1v1h-1zM21 23h1v1h-1zM24 23h1v1h-1zM26 23h2v1h-2zM29 23h1v1h-1zM31 23h2v1h-2zM0 24h1v1h-1zM3 24h1v1h-1zM6 24h1v1h-1zM10 24h1v1h-1zM13 24h5v1h-5zM19 24h1v1h-1zM21 24h1v1h-1zM24 24h6v1h-6zM32 24h1v1h-1zM8 25h1v1h-1zM11 25h2v1h-2zM14 25h2v1h-2zM19 25h2v1h-2zM22 25h3v1h-3zM28 25h2v1h-2zM32 25h1v1h-1zM0 26h7v1h-7zM9 26h2v1h-2zM20 26h2v1h-2zM24 26h1v1h-1zM26 26h1v1h-1zM28 26h4v1h-4zM0 27h1v1h-1zM6 27h1v1h-1zM8 27h1v1h-1zM10 27h2v1h-2zM13 27h1v1h-1zM16 27h1v1h-1zM19 27h1v1h-1zM21 27h2v1h-2zM24 27h1v1h-1zM28 27h1v1h-1zM32 27h1v1h-1zM0 28h1v1h-1zM2 28h3v1h-3zM6 28h1v1h-1zM9 28h1v1h-1zM13 28h4v1h-4zM20 28h1v1h-1zM24 28h6v1h-6zM31 28h2v1h-2zM0 29h1v1h-1zM2 29h3v1h-3zM6 29h1v1h-1zM8 29h2v1h-2zM14 29h2v1h-2zM17 29h1v1h-1zM19 29h3v1h-3zM23 29h1v1h-1zM26 29h1v1h-1zM28 29h1v1h-1zM0 30h1v1h-1zM2 30h3v1h-3zM6 30h1v1h-1zM9 30h3v1h-3zM13 30h2v1h-2zM17 30h1v1h-1zM20 30h2v1h-2zM23 30h2v1h-2zM28 30h1v1h-1zM30 30h1v1h-1zM32 30h1v1h-1zM0 31h1v1h-1zM6 31h1v1h-1zM9 31h3v1h-3zM13 31h6v1h-6zM21 31h1v1h-1zM24 31h3v1h-3zM0 32h7v1h-7zM8 32h2v1h-2zM16 32h1v1h-1zM18 32h1v1h-1zM21 32h1v1h-1zM24 32h1v1h-1zM26 32h1v1h-1zM28 32h1v1h-1zM31 32h1v1h-1z"/></g></defs></svg>
 <div id="escenario">
 
   <!-- 1 · PORTADA -->
@@ -143,6 +205,7 @@
     <h1>Agro<span>Core</span></h1>
     <div class="finca">Finca Abuelo Nito</div>
     <div class="lema">Riego automático, portón y mapa de la finca, manejados desde el celular.</div>
+    <div class="qr-portada"><svg viewBox="-4 -4 41 41" role="img" aria-label="Código QR de la presentación"><use href="#qr"/></svg><div>Seguila en tu celular</div></div>
     <div class="pista">Avanzar con <kbd>→</kbd> · volver con <kbd>←</kbd> · pantalla completa con <kbd>F</kbd></div>
   </section>
 
@@ -176,7 +239,13 @@
   <section class="diapo" id="d3">
     <div class="cab"><span class="n">02</span><h2>Las piezas del sistema</h2></div>
     <p class="sub">El ESP32 es el cerebro: recibe la lectura del sensor, decide, y manda las órdenes a la bomba y al motor.</p>
-    <div class="cuerpo">
+    <div class="esq-movil">
+      <div class="card"><div class="fila"><span class="pz" style="border-color:var(--sensor)">Sensor</span><b>→</b><span class="pz esp">ESP32</span></div><small>Lee la humedad de la tierra · GPIO32</small></div>
+      <div class="card"><div class="fila"><span class="pz esp">ESP32</span><b>→</b><span class="pz">Relé</span><b>→</b><span class="pz" style="border-color:var(--agua)">Bomba</span></div><small>Enciende el riego · GPIO16. La bomba tiene su propia fuente.</small></div>
+      <div class="card"><div class="fila"><span class="pz esp">ESP32</span><b>→</b><span class="pz">ULN2003</span><b>→</b><span class="pz" style="border-color:var(--porton)">Motor</span></div><small>Mueve el portón · GPIO18·19·21·22</small></div>
+      <div class="card"><div class="fila"><span class="pz">Celular</span><b>⇄</b><span class="pz esp">ESP32</span></div><small>Página web por WiFi · riego.local</small></div>
+    </div>
+    <div class="cuerpo esq-grande">
       <svg id="esquema" viewBox="0 0 1456 560">
         <defs>
           <marker id="fl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1d2a24"/></marker>
@@ -318,7 +387,7 @@
   <section class="diapo" id="d6">
     <div class="cab"><span class="n">05</span><h2>El mapa de la finca</h2></div>
     <div class="cuerpo">
-      <div class="card" style="flex:3.7;padding:6px">
+      <div class="card mapa-card" style="flex:3.7;padding:6px">
         <svg id="mapa" viewBox="48 128 1524 714">
           <defs id="m-defs"></defs>
           <polyline class="camino" points="160,600 1165,160"/>
@@ -337,7 +406,7 @@
         <h3>Parcela 1 · Pinot Noir</h3>
         <div class="big" id="m-hum" style="font-size:66px">--%</div>
         <div class="st" id="m-txt">--</div>
-        <p style="margin:auto 0 0;font-size:19px;line-height:1.4;color:var(--muted)">La parcela con sensor se pinta sola. Las demás se marcan tocándolas, hasta que tengan su propio sensor.</p>
+        <p class="mapa-nota" style="margin:auto 0 0;font-size:19px;line-height:1.4;color:var(--muted)">La parcela con sensor se pinta sola. Las demás se marcan tocándolas, hasta que tengan su propio sensor.</p>
       </div>
     </div>
   </section>
@@ -386,6 +455,23 @@
     </div>
   </section>
 
+  <!-- 9 · QR -->
+  <section class="diapo" id="d9">
+    <div class="cab"><span class="n">08</span><h2><span class="solo-h">Probala en tu celular</span><span class="solo-v">Compartila</span></h2></div>
+    <p class="sub"><span class="solo-h">Escaneá el código con la cámara y manejá la simulación del riego y el portón desde tu teléfono.</span><span class="solo-v">Mostrale este código a otra persona para que la abra en su teléfono.</span></p>
+    <div class="cuerpo qr-final">
+      <div class="card qr-caja"><svg viewBox="-4 -4 41 41" role="img" aria-label="Código QR de la presentación"><use href="#qr"/></svg></div>
+      <div class="qr-texto">
+        <div class="qr-url">eegallo.github.io/<wbr>AgroCore/<wbr>presentacion</div>
+        <ol class="pasos solo-h">
+          <li><div>Abrí la cámara del celular.</div></li>
+          <li><div>Apuntá al código y tocá el enlace.</div></li>
+          <li><div>Regá, abrí el portón y marcá parcelas.</div></li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
   <div id="pie">
     <div class="marca">Agro<span style="margin-left:-10px">Core</span></div>
     <span id="cuenta"></span>
@@ -420,6 +506,7 @@ diapos.forEach((_, i) => {
 $("ant").onclick = () => ir(actual - 1);
 $("sig").onclick = () => ir(actual + 1);
 addEventListener("keydown", e => {
+  if (vertical.matches) return;
   const enBoton = e.target.tagName === "BUTTON";
   if (["ArrowRight", "PageDown"].includes(e.key) || (e.key === " " && !enBoton)) { e.preventDefault(); ir(actual + 1); }
   else if (["ArrowLeft", "PageUp"].includes(e.key)) { e.preventDefault(); ir(actual - 1); }
@@ -432,13 +519,15 @@ addEventListener("touchstart", e => { tx = e.touches[0].clientX; }, { passive: t
 addEventListener("touchend", e => {
   if (tx === null) return;
   const dx = e.changedTouches[0].clientX - tx; tx = null;
-  if (Math.abs(dx) > 60) ir(actual + (dx < 0 ? 1 : -1));
+  if (!vertical.matches && Math.abs(dx) > 60) ir(actual + (dx < 0 ? 1 : -1));
 });
+const vertical = matchMedia("(orientation: portrait)");
 function escalar() {
+  if (vertical.matches) { $("escenario").style.transform = ""; return; }   // en vertical manda el CSS
   const s = Math.min(innerWidth / 1600, innerHeight / 900);
   $("escenario").style.transform = `scale(${s}) translate(-50%,-50%)`;
 }
-addEventListener("resize", escalar); escalar();
+addEventListener("resize", escalar); vertical.addEventListener("change", escalar); escalar();
 
 /* ---------- Estado del sistema (simulado o real) ---------- */
 // Mismas reglas que riego_esp32.ino
