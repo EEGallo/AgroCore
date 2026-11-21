@@ -1,0 +1,604 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AgroCore · Presentación</title>
+<style>
+  :root {
+    --bg:#eef3ef; --card:#fff; --fg:#1d2a24; --muted:#5b6b63; --line:#d5e0da;
+    --verde:#3a8f55; --verde-suave:#dcefe2; --agua:#2f7fc1; --agua-suave:#dcebf7;
+    --porton:#c9802c; --porton-suave:#f6e7d3; --rojo:#c4473a; --sensor:#6a4fb3;
+    --seca:#d9c9a3; --regada:#4f9de0;
+  }
+  * { box-sizing:border-box; }
+  html, body { height:100%; margin:0; overflow:hidden; background:#16211b; }
+  body { font-family:system-ui,"Segoe UI",sans-serif; color:var(--fg); }
+
+  /* Escenario fijo de 1600x900 que se escala a la pantalla */
+  #escenario { position:absolute; left:50%; top:50%; width:1600px; height:900px; transform-origin:0 0; background:var(--bg); overflow:hidden; }
+  .diapo { position:absolute; inset:0; padding:56px 72px 76px; display:flex; flex-direction:column; opacity:0; visibility:hidden; }
+  .listo .diapo { transition:opacity .35s; }
+  .diapo.activa { opacity:1; visibility:visible; }
+
+  .cab { display:flex; align-items:baseline; gap:18px; margin-bottom:26px; }
+  .cab .n { font-size:20px; font-weight:700; color:var(--verde); letter-spacing:.1em; }
+  h2 { margin:0; font-size:50px; line-height:1.1; letter-spacing:-.01em; }
+  .sub { font-size:25px; color:var(--muted); margin:-12px 0 24px; max-width:1200px; }
+  .cuerpo { flex:1; min-height:0; display:flex; gap:28px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:24px 28px; display:flex; flex-direction:column; gap:14px; min-height:0; }
+  .card h3 { margin:0; font-size:18px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); font-weight:600; }
+  .big { font-size:84px; font-weight:700; line-height:1; font-variant-numeric:tabular-nums; }
+  .st { font-size:23px; }
+  .bar { position:relative; height:20px; background:var(--line); border-radius:10px; }
+  .fill { height:100%; background:var(--verde); border-radius:10px; transition:width .2s linear; }
+  .marca-umbral { position:absolute; top:-6px; bottom:-6px; width:3px; background:var(--fg); border-radius:2px; }
+  .marca-umbral span { position:absolute; top:28px; left:50%; transform:translateX(-50%); font-size:15px; white-space:nowrap; color:var(--muted); }
+  .btns { display:flex; flex-wrap:wrap; gap:10px; margin-top:auto; }
+  button.acc { flex:1 1 40%; font:inherit; font-size:20px; font-weight:600; padding:14px; border:0; border-radius:12px; color:#fff; cursor:pointer; }
+  button.acc:active { transform:translateY(1px); }
+  button:focus-visible { outline:3px solid var(--fg); outline-offset:2px; }
+  .on { background:var(--agua); } .off { background:var(--rojo); } .modo { background:#6b7780; flex-basis:100% !important; } .gate { background:var(--porton); }
+  .pill { display:inline-block; padding:4px 14px; border-radius:99px; font-weight:700; }
+  .reglas { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; margin-top:20px; }
+  .regla { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px 18px; font-size:19px; line-height:1.3; }
+  .regla b { display:block; font-size:28px; }
+
+  /* 1 · Portada */
+  #d1 { align-items:center; justify-content:center; text-align:center; background:linear-gradient(160deg,#f4f8f5 0%,#d9ebdf 100%); }
+  #d1 h1 { font-size:150px; margin:24px 0 0; letter-spacing:-.02em; line-height:1; }
+  #d1 h1 span { color:var(--verde); }
+  #d1 .finca { font-size:30px; letter-spacing:.24em; text-transform:uppercase; color:var(--muted); margin-top:14px; }
+  #d1 .lema { font-size:36px; margin-top:44px; max-width:1000px; }
+  #d1 .pista { position:absolute; bottom:90px; font-size:19px; color:var(--muted); }
+  kbd { background:#fff; border:1px solid var(--line); border-bottom-width:3px; border-radius:6px; padding:1px 8px; font:inherit; }
+
+  /* 2 · Qué hace */
+  .tres { display:grid; grid-template-columns:repeat(3,1fr); gap:28px; flex:1; }
+  .tres .card { padding:40px; gap:22px; }
+  .icono { width:92px; height:92px; border-radius:24px; display:grid; place-items:center; }
+  .tres .icono { width:150px; height:150px; border-radius:36px; margin-bottom:10px; }
+  .tres .icono svg { width:90px; height:90px; }
+  .tres h4 { margin:0; font-size:46px; }
+  .tres p { margin:0; font-size:29px; line-height:1.4; color:var(--muted); }
+  .tres .dato { margin-top:auto; font-size:25px; font-weight:700; }
+
+  /* 3 · Las piezas */
+  #esquema { width:100%; height:100%; }
+  #esquema .caja { fill:#fff; stroke:var(--line); stroke-width:2; }
+  #esquema .tit { font-size:26px; font-weight:700; text-anchor:middle; fill:var(--fg); }
+  #esquema .det { font-size:18px; text-anchor:middle; fill:var(--muted); }
+  #esquema .cable { fill:none; stroke:var(--fg); stroke-width:3; }
+  #esquema .etq { font-size:18px; font-weight:600; text-anchor:middle; fill:var(--fg); paint-order:stroke; stroke:var(--bg); stroke-width:8px; }
+
+  /* 4 · Riego */
+  #maceta { width:100%; height:100%; }
+  .gota { fill:var(--agua); opacity:0; }
+  .regando .gota { animation:caer .7s linear infinite; }
+  .regando .gota:nth-child(2) { animation-delay:.23s; } .regando .gota:nth-child(3) { animation-delay:.46s; }
+  @keyframes caer { 0% { transform:translateY(0); opacity:1; } 100% { transform:translateY(120px); opacity:.2; } }
+  #grafico { width:100%; height:190px; }
+
+  /* 5 · Portón */
+  #porton-svg { width:100%; height:100%; }
+
+  /* 6 · Mapa */
+  #mapa { width:100%; height:100%; display:block; }
+  .parcela { stroke:#555; stroke-width:1.5; cursor:pointer; fill:var(--seca); transition:fill .4s; }
+  .parcela.regada { fill:var(--regada); }
+  .parcela:hover { stroke:#000; stroke-width:3; }
+  .num { font-size:19px; font-weight:700; pointer-events:none; text-anchor:middle; }
+  .nom { font-size:12px; pointer-events:none; text-anchor:middle; }
+  .hum { font-size:20px; font-weight:700; pointer-events:none; text-anchor:middle; fill:#fff; paint-order:stroke; stroke:#1b3d5c; stroke-width:4px; }
+  .camino { fill:none; stroke:#bbb; stroke-width:10; stroke-dasharray:2 6; }
+  .ley { display:flex; align-items:center; gap:12px; font-size:21px; }
+  .ley i { width:26px; height:26px; border:1px solid #555; border-radius:5px; flex:none; }
+
+  /* 7 · Celular */
+  .tel { width:330px; flex:none; background:#1d2a24; border-radius:44px; padding:16px; align-self:center; box-shadow:0 20px 40px rgba(0,0,0,.18); }
+  .tel .pant { background:var(--bg); border-radius:30px; padding:20px 16px; display:flex; flex-direction:column; gap:12px; height:480px; }
+  .tel .url { background:#fff; border-radius:99px; padding:7px 14px; font-size:15px; color:var(--muted); text-align:center; }
+  .tel .mini { background:#fff; border:1px solid var(--line); border-radius:14px; padding:14px; display:flex; flex-direction:column; gap:8px; }
+  .tel .mini h3 { margin:0; font-size:13px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
+  .tel .mini .v { font-size:44px; font-weight:700; line-height:1; }
+  .tel .mini .bar { height:10px; }
+  .pasos { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:18px; counter-reset:p; }
+  .pasos li { counter-increment:p; display:flex; gap:20px; align-items:flex-start; font-size:25px; line-height:1.35; }
+  .pasos li::before { content:counter(p); flex:none; width:50px; height:50px; border-radius:50%; background:var(--verde); color:#fff; font-weight:700; display:grid; place-items:center; }
+  .pasos small { display:block; font-size:19px; color:var(--muted); }
+  code { background:#fff; border:1px solid var(--line); border-radius:6px; padding:1px 8px; font-size:.92em; }
+
+  /* 8 · Lo que sigue */
+  .sigue { display:grid; grid-template-columns:1fr 1fr; gap:24px; flex:1; }
+  .sigue .card { flex-direction:row; align-items:center; gap:24px; padding:28px 32px; }
+  .sigue h4 { margin:0 0 6px; font-size:30px; }
+  .sigue p { margin:0; font-size:22px; color:var(--muted); line-height:1.35; }
+
+  /* Barra inferior */
+  #pie { position:absolute; left:0; right:0; bottom:0; height:56px; display:flex; align-items:center; gap:16px; padding:0 28px; background:var(--card); border-top:1px solid var(--line); font-size:17px; color:var(--muted); z-index:5; }
+  #pie .marca { display:flex; align-items:center; gap:10px; font-weight:700; color:var(--fg); font-size:19px; }
+  #pie .marca span { color:var(--verde); }
+  #puntos { display:flex; gap:8px; margin:0 auto; }
+  #puntos button { width:12px; height:12px; border-radius:50%; border:0; padding:0; background:var(--line); cursor:pointer; }
+  #puntos button.activa { background:var(--verde); width:34px; border-radius:6px; }
+  .nav { font:inherit; font-size:20px; width:40px; height:36px; border:1px solid var(--line); border-radius:8px; background:#fff; cursor:pointer; color:var(--fg); }
+  #vivo { font:inherit; font-size:16px; padding:7px 14px; border-radius:99px; border:1px solid var(--line); background:#fff; cursor:pointer; color:var(--fg); display:flex; align-items:center; gap:8px; }
+  #vivo i { width:10px; height:10px; border-radius:50%; background:#9aa7a0; }
+  #vivo.ok i { background:var(--verde); } #vivo.falla i { background:var(--rojo); }
+</style>
+</head>
+<body>
+<div id="escenario">
+
+  <!-- 1 · PORTADA -->
+  <section class="diapo" id="d1">
+    <svg width="170" height="170" viewBox="0 0 64 64" aria-hidden="true">
+      <circle cx="32" cy="32" r="30" fill="#3a8f55"/>
+      <path d="M32 50V26" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+      <path d="M32 34c-10 0-14-8-14-14 8 0 14 4 14 14z" fill="#cde8d4"/>
+      <path d="M32 30c0-10 6-15 14-15 0 8-4 15-14 15z" fill="#fff"/>
+      <path d="M44 38c0 0-6 7-6 11a6 6 0 0 0 12 0c0-4-6-11-6-11z" fill="#7cc0f0"/>
+      <path d="M14 50h36" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+    </svg>
+    <h1>Agro<span>Core</span></h1>
+    <div class="finca">Finca Abuelo Nito</div>
+    <div class="lema">Riego automático, portón y mapa de la finca, manejados desde el celular.</div>
+    <div class="pista">Avanzar con <kbd>→</kbd> · volver con <kbd>←</kbd> · pantalla completa con <kbd>F</kbd></div>
+  </section>
+
+  <!-- 2 · QUÉ HACE -->
+  <section class="diapo" id="d2">
+    <div class="cab"><span class="n">01</span><h2>Qué hace AgroCore</h2></div>
+    <p class="sub">Un ESP32 cuida la finca: mide la tierra, riega cuando hace falta y deja ver todo desde una página web.</p>
+    <div class="tres">
+      <div class="card">
+        <div class="icono" style="background:var(--agua-suave)"><svg width="54" height="54" viewBox="0 0 24 24"><path d="M12 2.5S5 10.2 5 15a7 7 0 0 0 14 0c0-4.8-7-12.5-7-12.5z" fill="#2f7fc1"/></svg></div>
+        <h4>Riega solo</h4>
+        <p>Un sensor mide la humedad de la tierra. Si está seca, el ESP32 enciende la bomba; cuando ya está húmeda, la apaga.</p>
+        <div class="dato" style="color:var(--agua)">Enciende a 35% · apaga a 60%</div>
+      </div>
+      <div class="card">
+        <div class="icono" style="background:var(--porton-suave)"><svg width="54" height="54" viewBox="0 0 24 24"><rect x="2" y="7" width="14" height="10" rx="1.5" fill="#c9802c"/><path d="M5.5 8v8M9 8v8M12.5 8v8" stroke="#fff" stroke-width="1.3"/><path d="M2 19h20" stroke="#8a8f94" stroke-width="2" stroke-linecap="round"/></svg></div>
+        <h4>Mueve el portón</h4>
+        <p>Un motor paso a paso abre y cierra el portón corredizo con un botón, y la página muestra cuánto está abierto.</p>
+        <div class="dato" style="color:var(--porton)">Abrir · Cerrar · Detener</div>
+      </div>
+      <div class="card">
+        <div class="icono" style="background:var(--verde-suave)"><svg width="54" height="54" viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z" fill="#3a8f55"/><path d="M9 4v14M15 6v14" stroke="#fff" stroke-width="1.3"/></svg></div>
+        <h4>Muestra la finca</h4>
+        <p>Un mapa con las 34 parcelas marca cuáles están regadas. La que tiene sensor se pinta sola.</p>
+        <div class="dato" style="color:var(--verde)">34 parcelas · 1 con sensor</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3 · LAS PIEZAS -->
+  <section class="diapo" id="d3">
+    <div class="cab"><span class="n">02</span><h2>Las piezas del sistema</h2></div>
+    <p class="sub">El ESP32 es el cerebro: recibe la lectura del sensor, decide, y manda las órdenes a la bomba y al motor.</p>
+    <div class="cuerpo">
+      <svg id="esquema" viewBox="0 0 1456 560">
+        <defs>
+          <marker id="fl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1d2a24"/></marker>
+        </defs>
+        <!-- cables -->
+        <path class="cable" d="M270 140 C395 140 395 240 520 240" stroke-dasharray="8 8" marker-start="url(#fl)" marker-end="url(#fl)"/>
+        <path class="cable" d="M270 420 C395 420 395 320 520 320" marker-end="url(#fl)"/>
+        <path class="cable" d="M800 240 C905 240 905 140 1010 140" marker-end="url(#fl)"/>
+        <path class="cable" d="M800 320 C905 320 905 420 1010 420" marker-end="url(#fl)"/>
+        <path class="cable" d="M1206 140 H1250" marker-end="url(#fl)"/>
+        <path class="cable" d="M1206 420 H1250" marker-end="url(#fl)"/>
+        <!-- cajas -->
+        <g><rect class="caja" x="60" y="80" width="210" height="120" rx="16"/><text class="tit" x="165" y="134">Celular</text><text class="det" x="165" y="164">página riego.local</text></g>
+        <g><rect class="caja" x="60" y="360" width="210" height="120" rx="16" style="stroke:var(--sensor)"/><text class="tit" x="165" y="414">Sensor</text><text class="det" x="165" y="444">humedad de la tierra</text></g>
+        <g><rect x="520" y="170" width="280" height="220" rx="20" fill="#3a8f55"/><text class="tit" x="660" y="268" style="fill:#fff;font-size:44px">ESP32</text><text class="det" x="660" y="304" style="fill:#e3f3e8">mide · decide · ordena</text><text class="det" x="660" y="332" style="fill:#e3f3e8">y sirve la página web</text></g>
+        <g><rect class="caja" x="1010" y="80" width="196" height="120" rx="16"/><text class="tit" x="1108" y="134">Relé</text><text class="det" x="1108" y="164">interruptor</text></g>
+        <g><rect class="caja" x="1250" y="80" width="196" height="120" rx="16" style="stroke:var(--agua)"/><text class="tit" x="1348" y="134">Bomba</text><text class="det" x="1348" y="164">de agua</text></g>
+        <g><rect class="caja" x="1010" y="360" width="196" height="120" rx="16"/><text class="tit" x="1108" y="414">ULN2003</text><text class="det" x="1108" y="444">driver del motor</text></g>
+        <g><rect class="caja" x="1250" y="360" width="196" height="120" rx="16" style="stroke:var(--porton)"/><text class="tit" x="1348" y="414">Motor</text><text class="det" x="1348" y="444">portón · 28BYJ-48</text></g>
+        <!-- etiquetas de los cables -->
+        <text class="etq" x="395" y="196">WiFi</text>
+        <text class="etq" x="395" y="376">GPIO32</text>
+        <text class="etq" x="905" y="196">GPIO16</text>
+        <text class="etq" x="905" y="376">GPIO18·19·21·22</text>
+        <text class="det" x="1446" y="240" style="text-anchor:end">La bomba tiene su propia fuente: el relé le abre o le corta el paso.</text>
+        <text class="det" x="1446" y="520" style="text-anchor:end">El motor gira en pasos contados: el ESP32 sabe cuánto se abrió.</text>
+      </svg>
+    </div>
+  </section>
+
+  <!-- 4 · RIEGO -->
+  <section class="diapo" id="d4">
+    <div class="cab"><span class="n">03</span><h2>El riego en acción</h2></div>
+    <div class="cuerpo">
+      <div class="card" style="flex:1.05;padding:10px">
+        <svg id="maceta" viewBox="0 0 560 520">
+          <!-- caño y gotas -->
+          <path d="M40 40 H330 V110" fill="none" stroke="#8a8f94" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
+          <rect x="20" y="16" width="70" height="48" rx="8" fill="#2f7fc1"/><text x="55" y="47" text-anchor="middle" font-size="17" font-weight="700" fill="#fff">BOMBA</text>
+          <g id="gotas"><circle class="gota" cx="330" cy="130" r="7"/><circle class="gota" cx="322" cy="130" r="5"/><circle class="gota" cx="338" cy="130" r="5"/></g>
+          <!-- planta -->
+          <path d="M330 300 V190" stroke="#3a8f55" stroke-width="7" stroke-linecap="round"/>
+          <path d="M330 240c-46 0-62-30-62-52 36 0 62 16 62 52z" fill="#3a8f55"/>
+          <path d="M330 215c0-40 26-58 60-58 0 32-18 58-60 58z" fill="#5fb37a"/>
+          <!-- tierra -->
+          <rect x="40" y="290" width="480" height="200" rx="16" id="tierra" fill="#b9a077"/>
+          <rect x="40" y="290" width="480" height="14" rx="7" fill="rgba(0,0,0,.15)"/>
+          <!-- sensor -->
+          <rect x="150" y="210" width="34" height="230" rx="6" fill="#1d2a24"/>
+          <rect x="140" y="190" width="54" height="60" rx="6" fill="#6a4fb3"/>
+          <text x="167" y="226" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">SENSOR</text>
+          <path d="M167 190 V152 H96" fill="none" stroke="#6a4fb3" stroke-width="4" stroke-dasharray="6 6"/>
+          <path d="M55 130 V64" fill="none" stroke="#3a8f55" stroke-width="4" stroke-dasharray="6 6"/>
+          <rect x="14" y="130" width="82" height="44" rx="8" fill="#3a8f55"/><text x="55" y="158" text-anchor="middle" font-size="17" font-weight="700" fill="#fff">ESP32</text>
+          <text x="280" y="420" text-anchor="middle" font-size="64" font-weight="700" fill="#fff" id="tierra-pct" style="paint-order:stroke;stroke:rgba(0,0,0,.35);stroke-width:6px">--%</text>
+          <text x="280" y="458" text-anchor="middle" font-size="20" fill="#fff" id="tierra-txt" style="paint-order:stroke;stroke:rgba(0,0,0,.35);stroke-width:4px"></text>
+        </svg>
+      </div>
+      <div class="card" style="flex:1">
+        <h3>Humedad de la tierra · Parcela 1 Pinot Noir</h3>
+        <div style="display:flex;align-items:flex-end;gap:22px">
+          <div class="big" id="r-hum">--%</div>
+          <div class="st" style="padding-bottom:8px">Bomba <span class="pill" id="r-bomba">--</span> &nbsp; Modo <b id="r-modo">--</b></div>
+        </div>
+        <div class="bar" style="margin-bottom:26px">
+          <div class="fill" id="r-fill" style="width:0"></div>
+          <div class="marca-umbral" style="left:35%"><span>35% enciende</span></div>
+          <div class="marca-umbral" style="left:60%"><span>60% apaga</span></div>
+        </div>
+        <svg id="grafico" viewBox="0 0 600 190" preserveAspectRatio="none">
+          <rect x="0" y="0" width="600" height="170" fill="#f4f8f5" rx="8"/>
+          <line x1="0" x2="600" y1="110.5" y2="110.5" stroke="#c4473a" stroke-width="1.5" stroke-dasharray="6 5"/>
+          <line x1="0" x2="600" y1="68" y2="68" stroke="#2f7fc1" stroke-width="1.5" stroke-dasharray="6 5"/>
+          <g id="g-bomba"></g>
+          <polyline id="g-linea" fill="none" stroke="#3a8f55" stroke-width="3.5" stroke-linejoin="round"/>
+        </svg>
+        <div style="font-size:16px;color:var(--muted);margin-top:-8px">Línea verde: humedad · franja azul: bomba encendida</div>
+        <div class="btns">
+          <button class="acc on" data-cmd="regar">Regar 10 s</button>
+          <button class="acc off" data-cmd="parar">Parar</button>
+          <button class="acc modo" data-cmd="modo">Cambiar modo AUTO / MANUAL</button>
+        </div>
+      </div>
+    </div>
+    <div class="reglas">
+      <div class="regla"><b style="color:var(--rojo)">Menos de 35%</b>tierra seca: enciende la bomba</div>
+      <div class="regla"><b style="color:var(--agua)">Más de 60%</b>tierra húmeda: apaga la bomba</div>
+      <div class="regla"><b>Máximo 30 s</b>nunca riega más tiempo seguido</div>
+      <div class="regla"><b>Sin WiFi, sigue</b>el riego automático no depende de la red</div>
+    </div>
+  </section>
+
+  <!-- 5 · PORTÓN -->
+  <section class="diapo" id="d5">
+    <div class="cab"><span class="n">04</span><h2>El portón</h2></div>
+    <p class="sub">Un motor paso a paso mueve la hoja sobre el riel. Como cuenta cada paso, el sistema sabe cuánto está abierto.</p>
+    <div class="cuerpo">
+      <div class="card" style="flex:1.7;padding:10px">
+        <svg id="porton-svg" viewBox="0 0 900 470">
+          <rect x="0" y="330" width="900" height="140" fill="#e4dcc8"/>
+          <path d="M420 330 L330 470 H640 L560 330z" fill="#cfc4a8"/>
+          <!-- postes y cerco -->
+          <g stroke="#7a8a80" stroke-width="5"><path d="M40 210H310M40 250H310M40 290H310M660 210H870M660 250H870M660 290H870"/></g>
+          <rect x="300" y="150" width="26" height="190" rx="4" fill="#5b6b63"/>
+          <rect x="650" y="150" width="26" height="190" rx="4" fill="#5b6b63"/>
+          <!-- riel -->
+          <path d="M40 338H676" stroke="#8a8f94" stroke-width="8" stroke-linecap="round"/>
+          <!-- hoja: cerrada tapa la entrada (x 326..650), abierta se corre a la izquierda -->
+          <g id="p-hoja">
+            <rect x="326" y="180" width="324" height="150" rx="6" fill="#c9802c" stroke="#7a4a12" stroke-width="4"/>
+            <g stroke="#fff" stroke-width="5" opacity=".85"><path d="M380 188v134M434 188v134M488 188v134M542 188v134M596 188v134"/></g>
+            <circle cx="366" cy="336" r="9" fill="#333"/><circle cx="610" cy="336" r="9" fill="#333"/>
+          </g>
+          <!-- motor -->
+          <rect x="684" y="296" width="80" height="50" rx="8" fill="#1d2a24"/><text x="724" y="327" text-anchor="middle" font-size="16" font-weight="700" fill="#fff">MOTOR</text>
+          <circle cx="700" cy="286" r="12" fill="#8a8f94" id="p-engranaje"/>
+        </svg>
+      </div>
+      <div class="card" style="flex:1">
+        <h3>Estado del portón</h3>
+        <div class="big" id="p-estado" style="font-size:62px;color:var(--porton)">--</div>
+        <div class="bar"><div class="fill" id="p-fill" style="width:0;background:var(--porton)"></div></div>
+        <div class="st"><b id="p-pct">0</b>% abierto</div>
+        <ul style="margin:8px 0 0;padding-left:22px;font-size:20px;line-height:1.5;color:var(--muted)">
+          <li>Al encender supone que está cerrado.</li>
+          <li>Arranca y frena de a poco, sin golpes.</li>
+          <li>Quieto, corta la corriente del motor para que no caliente.</li>
+        </ul>
+        <div class="btns">
+          <button class="acc gate" data-cmd="abrir">Abrir</button>
+          <button class="acc gate" data-cmd="cerrar">Cerrar</button>
+          <button class="acc off modo" data-cmd="detener">Detener</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6 · MAPA -->
+  <section class="diapo" id="d6">
+    <div class="cab"><span class="n">05</span><h2>El mapa de la finca</h2></div>
+    <div class="cuerpo">
+      <div class="card" style="flex:3.7;padding:6px">
+        <svg id="mapa" viewBox="48 128 1524 714">
+          <defs id="m-defs"></defs>
+          <polyline class="camino" points="160,600 1165,160"/>
+          <polyline class="camino" points="420,600 1250,285"/>
+          <polyline class="camino" points="780,710 1200,690 1560,685"/>
+          <g id="m-capa"></g>
+          <g id="m-porton"></g>
+        </svg>
+      </div>
+      <div class="card" style="flex:1">
+        <h3>Cómo se lee</h3>
+        <div class="ley"><i style="background:var(--regada)"></i>Regada (humedad de 60% o más)</div>
+        <div class="ley"><i style="background:var(--seca)"></i>Sin regar</div>
+        <div class="ley"><i style="background:var(--sensor);border-radius:50%"></i>Parcela con sensor</div>
+        <hr style="border:0;border-top:1px solid var(--line);width:100%;margin:6px 0">
+        <h3>Parcela 1 · Pinot Noir</h3>
+        <div class="big" id="m-hum" style="font-size:66px">--%</div>
+        <div class="st" id="m-txt">--</div>
+        <p style="margin:auto 0 0;font-size:19px;line-height:1.4;color:var(--muted)">La parcela con sensor se pinta sola. Las demás se marcan tocándolas, hasta que tengan su propio sensor.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 7 · CELULAR -->
+  <section class="diapo" id="d7">
+    <div class="cab"><span class="n">06</span><h2>Todo desde el celular</h2></div>
+    <p class="sub">No hay que instalar nada: el ESP32 sirve una página web en la red WiFi de la finca.</p>
+    <div class="cuerpo" style="gap:64px">
+      <div class="tel">
+        <div class="pant">
+          <div class="url">riego.local</div>
+          <div class="mini">
+            <h3>💧 Riego · Parcela 1</h3>
+            <div class="v" id="t-hum">--%</div>
+            <div class="bar"><div class="fill" id="t-fill" style="width:0"></div></div>
+            <div style="font-size:15px">Bomba: <b id="t-bomba">--</b> · Modo: <b id="t-modo">--</b></div>
+            <div class="btns"><button class="acc on" data-cmd="regar" style="font-size:15px;padding:9px">Regar 10 s</button><button class="acc off" data-cmd="parar" style="font-size:15px;padding:9px">Parar</button></div>
+          </div>
+          <div class="mini">
+            <h3>🚪 Portón</h3>
+            <div class="v" id="t-porton" style="font-size:30px">--</div>
+            <div class="bar"><div class="fill" id="t-pfill" style="width:0;background:var(--porton)"></div></div>
+            <div class="btns"><button class="acc gate" data-cmd="abrir" style="font-size:15px;padding:9px">Abrir</button><button class="acc gate" data-cmd="cerrar" style="font-size:15px;padding:9px">Cerrar</button></div>
+          </div>
+        </div>
+      </div>
+      <ol class="pasos" style="align-self:center">
+        <li><div>La primera vez, el ESP32 crea su propia red <code>Riego-Config</code>.<small>Desde el celular se elige la red WiFi de la finca y queda guardada.</small></div></li>
+        <li><div>Con el celular en esa misma red, se abre <code>http://riego.local</code>.<small>Aparece el panel AgroCore con el mapa, el riego y el portón.</small></div></li>
+        <li><div>La página le pregunta al ESP32 cómo está todo cada 2 segundos.<small>Cada botón le manda una orden: regar, parar, abrir, cerrar.</small></div></li>
+        <li><div>Para cambiar de red, se aprieta el botón BOOT 5 segundos.<small>No hace falta volver a cargar el programa.</small></div></li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- 8 · LO QUE SIGUE -->
+  <section class="diapo" id="d8">
+    <div class="cab"><span class="n">07</span><h2>Lo que sigue</h2></div>
+    <p class="sub">Hoy el sistema riega una parcela y mueve un portón. La base ya está lista para crecer.</p>
+    <div class="sigue">
+      <div class="card"><div class="icono" style="background:#e8e2f5;flex:none"><svg width="50" height="50" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" fill="#6a4fb3"/><circle cx="12" cy="12" r="9" fill="none" stroke="#6a4fb3" stroke-width="1.6" stroke-dasharray="3 3"/></svg></div><div><h4>Más sensores</h4><p>Sumar un sensor de humedad a otras parcelas: cada una se pinta sola en el mapa.</p></div></div>
+      <div class="card"><div class="icono" style="background:var(--agua-suave);flex:none"><svg width="50" height="50" viewBox="0 0 24 24"><path d="M3 14h18" stroke="#2f7fc1" stroke-width="4" stroke-linecap="round"/><rect x="9" y="6" width="6" height="8" rx="1" fill="#2f7fc1"/><path d="M7 5h10" stroke="#2f7fc1" stroke-width="2.4" stroke-linecap="round"/></svg></div><div><h4>Válvulas por parcela</h4><p>Conectar cada parcela a su válvula, para regar solo donde hace falta.</p></div></div>
+      <div class="card"><div class="icono" style="background:var(--porton-suave);flex:none"><svg width="50" height="50" viewBox="0 0 24 24"><rect x="3" y="8" width="13" height="9" rx="1.5" fill="#c9802c"/><circle cx="20" cy="12.5" r="2.4" fill="#c9802c"/></svg></div><div><h4>Fin de recorrido en el portón</h4><p>Sensores que confirmen si está abierto o cerrado, aunque se corte la luz.</p></div></div>
+      <div class="card"><div class="icono" style="background:var(--verde-suave);flex:none"><svg width="50" height="50" viewBox="0 0 24 24"><path d="M4 18V9M10 18V5M16 18v-7M22 18H2" stroke="#3a8f55" stroke-width="2.6" stroke-linecap="round" fill="none"/></svg></div><div><h4>Historial</h4><p>Guardar la humedad y los riegos de cada día para ver cómo viene la temporada.</p></div></div>
+    </div>
+  </section>
+
+  <div id="pie">
+    <div class="marca">Agro<span style="margin-left:-10px">Core</span></div>
+    <span id="cuenta"></span>
+    <div id="puntos"></div>
+    <button id="vivo" title="Usar los datos reales del ESP32"><i></i><span>Simulación</span></button>
+    <button class="nav" id="ant" aria-label="Anterior">‹</button>
+    <button class="nav" id="sig" aria-label="Siguiente">›</button>
+  </div>
+</div>
+
+<script src="../mapa/parcelas.js"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+
+/* ---------- Navegación ---------- */
+const diapos = [...document.querySelectorAll(".diapo")];
+let actual = 0;
+function ir(n) {
+  actual = Math.max(0, Math.min(diapos.length - 1, n));
+  diapos.forEach((d, i) => d.classList.toggle("activa", i === actual));
+  [...$("puntos").children].forEach((b, i) => b.classList.toggle("activa", i === actual));
+  $("cuenta").textContent = `${actual + 1} / ${diapos.length}`;
+  history.replaceState(null, "", "#" + (actual + 1));
+}
+diapos.forEach((_, i) => {
+  const b = document.createElement("button");
+  b.setAttribute("aria-label", "Ir a la diapositiva " + (i + 1));
+  b.onclick = () => ir(i);
+  $("puntos").appendChild(b);
+});
+$("ant").onclick = () => ir(actual - 1);
+$("sig").onclick = () => ir(actual + 1);
+addEventListener("keydown", e => {
+  const enBoton = e.target.tagName === "BUTTON";
+  if (["ArrowRight", "PageDown"].includes(e.key) || (e.key === " " && !enBoton)) { e.preventDefault(); ir(actual + 1); }
+  else if (["ArrowLeft", "PageUp"].includes(e.key)) { e.preventDefault(); ir(actual - 1); }
+  else if (e.key === "Home") ir(0);
+  else if (e.key === "End") ir(diapos.length - 1);
+  else if (e.key.toLowerCase() === "f") document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+});
+let tx = null;
+addEventListener("touchstart", e => { tx = e.touches[0].clientX; }, { passive: true });
+addEventListener("touchend", e => {
+  if (tx === null) return;
+  const dx = e.changedTouches[0].clientX - tx; tx = null;
+  if (Math.abs(dx) > 60) ir(actual + (dx < 0 ? 1 : -1));
+});
+function escalar() {
+  const s = Math.min(innerWidth / 1600, innerHeight / 900);
+  $("escenario").style.transform = `scale(${s}) translate(-50%,-50%)`;
+}
+addEventListener("resize", escalar); escalar();
+
+/* ---------- Estado del sistema (simulado o real) ---------- */
+// Mismas reglas que riego_esp32.ino
+const UMBRAL_ENCENDER = 35, UMBRAL_APAGAR = 60, UMBRAL_HUMEDO = 60;
+const RIEGO_MAX_MS = 30000, PAUSA_MS = 10000, MANUAL_MS = 10000;
+// Velocidades de la simulación, aceleradas para que el ciclo se vea en la presentación
+const SECA_POR_SEG = 2.5, MOJA_POR_SEG = 5, PORTON_SEG = 8;
+
+const E = { humedad: 48, bomba: false, auto: true, porton: "cerrado", abierto: 0 };
+const sim = { inicio: 0, fin: 0, duracion: RIEGO_MAX_MS, destino: 0 };
+const regadas = new Set([3, 11, 12, 25]);   // parcelas marcadas a mano, de ejemplo
+const historia = [];
+
+function setBomba(on, duracion = RIEGO_MAX_MS) {
+  E.bomba = on;
+  if (on) { sim.inicio = performance.now(); sim.duracion = duracion; } else sim.fin = performance.now();
+}
+function simular(dt) {
+  const ahora = performance.now();
+  E.humedad = Math.max(0, Math.min(100, E.humedad + (E.bomba ? MOJA_POR_SEG : -SECA_POR_SEG) * dt));
+  if (E.bomba) {
+    if ((E.auto && E.humedad >= UMBRAL_APAGAR) || ahora - sim.inicio >= sim.duracion) setBomba(false);
+  } else if (E.auto && E.humedad < UMBRAL_ENCENDER && (sim.fin === 0 || ahora - sim.fin >= PAUSA_MS)) {
+    setBomba(true);
+  }
+  const paso = 100 / PORTON_SEG * dt, falta = sim.destino - E.abierto;
+  if (Math.abs(falta) <= paso) {
+    E.abierto = sim.destino;
+    E.porton = E.abierto <= 0 ? "cerrado" : E.abierto >= 100 ? "abierto" : "detenido";
+  } else {
+    E.abierto += Math.sign(falta) * paso;
+    E.porton = falta > 0 ? "abriendo" : "cerrando";
+  }
+}
+
+/* ---------- Modo en vivo: datos reales del ESP32 ---------- */
+// La dirección se puede cambiar con ?esp=192.168.1.50 en la URL
+const ESP = "http://" + (new URLSearchParams(location.search).get("esp") || "riego.local");
+let vivo = false, vivoOk = false;
+async function consultar() {
+  if (!vivo) return;
+  try {
+    const d = await (await fetch(ESP + "/estado", { signal: AbortSignal.timeout(2000) })).json();
+    Object.assign(E, { humedad: +d.humedad, bomba: !!d.bomba, auto: !!d.auto, porton: d.porton, abierto: +d.abierto });
+    sim.destino = E.abierto;
+    const p = await (await fetch(ESP + "/parcelas", { signal: AbortSignal.timeout(2000) })).json();
+    regadas.clear(); (p.regadas || []).forEach(id => regadas.add(+id));
+    vivoOk = true;
+  } catch { vivoOk = false; }
+  pintarVivo();
+}
+function pintarVivo() {
+  const b = $("vivo");
+  b.classList.toggle("ok", vivo && vivoOk); b.classList.toggle("falla", vivo && !vivoOk);
+  b.querySelector("span").textContent = !vivo ? "Simulación" : vivoOk ? "En vivo · ESP32" : "Sin conexión · simulando";
+}
+$("vivo").onclick = () => { vivo = !vivo; vivoOk = false; pintarVivo(); consultar(); };
+setInterval(consultar, 2000);
+
+/* ---------- Órdenes (botones) ---------- */
+function orden(c) {
+  if (vivo && vivoOk) { fetch(`${ESP}/${c}`, { method: "POST" }).then(consultar).catch(() => {}); return; }
+  if (c === "regar") setBomba(true, MANUAL_MS);
+  else if (c === "parar") setBomba(false);
+  else if (c === "modo") E.auto = !E.auto;
+  else if (c === "abrir") sim.destino = 100;
+  else if (c === "cerrar") sim.destino = 0;
+  else if (c === "detener") sim.destino = E.abierto;
+}
+document.querySelectorAll("[data-cmd]").forEach(b => b.onclick = () => orden(b.dataset.cmd));
+
+/* ---------- Mapa ---------- */
+const NS = "http://www.w3.org/2000/svg";
+const svg = (tag, attrs) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
+const PORTON = { x: 100, y: 785, largo: 200, hoja: 95 };   // igual que mapa/index.html
+const PARCELA_SENSOR = 1;
+function dibujarMapa() {
+  const defs = $("m-defs"), capa = $("m-capa");
+  for (const p of window.PARCELAS || []) {
+    const pts = p.puntos.map(q => q.join(",")).join(" ");
+    const clip = svg("clipPath", { id: "c" + p.id }); clip.appendChild(svg("polygon", { points: pts })); defs.appendChild(clip);
+    const g = svg("g", { "data-id": p.id });
+    g.appendChild(svg("polygon", { points: pts, class: "parcela" }));
+    const xs = p.puntos.map(q => q[0]), ys = p.puntos.map(q => q[1]);
+    const hil = svg("g", { "clip-path": `url(#c${p.id})`, stroke: "#3d6b2e", "stroke-width": 1.2, "pointer-events": "none" });
+    for (let x = Math.min(...xs) + 4; x < Math.max(...xs); x += 8)
+      hil.appendChild(svg("line", { x1: x, y1: Math.min(...ys), x2: x, y2: Math.max(...ys), "stroke-dasharray": "3 2" }));
+    g.appendChild(hil);
+    const cx = xs.reduce((a, b) => a + b) / xs.length, cy = ys.reduce((a, b) => a + b) / ys.length;
+    const t = svg("text", { x: cx, y: cy, class: "num" }); t.textContent = p.id; g.appendChild(t);
+    if (Math.max(...xs) - Math.min(...xs) > 90) { const n = svg("text", { x: cx, y: cy + 16, class: "nom" }); n.textContent = p.nombre; g.appendChild(n); }
+    if (p.id === PARCELA_SENSOR) {
+      g.appendChild(svg("text", { x: cx, y: cy - 24, class: "hum", id: "m-hum-mapa" }));
+      g.appendChild(svg("circle", { cx: cx + 26, cy: cy - 6, r: 8, fill: "#6a4fb3", stroke: "#fff", "stroke-width": 2 }));
+    }
+    const titulo = svg("title", {}); titulo.textContent = `${p.id} - ${p.nombre}`; g.appendChild(titulo);
+    g.addEventListener("click", () => {
+      if (p.id === PARCELA_SENSOR) return;   // la decide el sensor
+      const nueva = !regadas.has(p.id);
+      nueva ? regadas.add(p.id) : regadas.delete(p.id);
+      if (vivo && vivoOk) fetch(`${ESP}/parcelas/marcar?id=${p.id}&regada=${nueva ? 1 : 0}`, { method: "POST" }).catch(() => {});
+    });
+    capa.appendChild(g);
+  }
+  const gp = $("m-porton"), P = PORTON;
+  gp.appendChild(svg("line", { x1: P.x, y1: P.y, x2: P.x + P.largo, y2: P.y, stroke: "#8a8f94", "stroke-width": 6, "stroke-linecap": "round" }));
+  gp.appendChild(svg("rect", { id: "m-hoja", x: P.x, y: P.y - 12, width: P.hoja, height: 18, rx: 3, fill: "#c9802c", stroke: "#7a4a12", "stroke-width": 2 }));
+  const txt = svg("text", { x: P.x, y: P.y + 30, "font-size": 15, "font-weight": 700, fill: "#7a4a12" }); txt.textContent = "PORTÓN"; gp.appendChild(txt);
+}
+
+/* ---------- Pintar todo ---------- */
+const mezcla = (a, b, t) => "rgb(" + a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(",") + ")";
+function pintar() {
+  const h = Math.round(E.humedad), ab = Math.round(E.abierto);
+  const bomba = E.bomba ? "ENCENDIDA" : "apagada", modo = E.auto ? "AUTO" : "MANUAL";
+
+  // Riego
+  $("r-hum").textContent = $("tierra-pct").textContent = $("t-hum").textContent = $("m-hum").textContent = h + "%";
+  $("r-fill").style.width = $("t-fill").style.width = h + "%";
+  $("r-bomba").textContent = $("t-bomba").textContent = bomba;
+  $("r-bomba").style.cssText = E.bomba ? "background:var(--agua);color:#fff" : "background:var(--line);color:var(--fg)";
+  $("r-modo").textContent = $("t-modo").textContent = modo;
+  $("tierra").setAttribute("fill", mezcla([217, 201, 163], [92, 64, 38], E.humedad / 100));
+  $("tierra-txt").textContent = h < UMBRAL_ENCENDER ? "tierra seca" : h >= UMBRAL_APAGAR ? "tierra húmeda" : "humedad correcta";
+  $("gotas").classList.toggle("regando", E.bomba);
+
+  // Portón (cerrado tapa la entrada; abierto se corre 290 px a la izquierda)
+  $("p-estado").textContent = $("t-porton").textContent = (E.porton || "--").toUpperCase();
+  $("p-fill").style.width = $("t-pfill").style.width = ab + "%";
+  $("p-pct").textContent = ab;
+  $("p-hoja").setAttribute("transform", `translate(${-290 * E.abierto / 100},0)`);
+  $("m-hoja").setAttribute("transform", `translate(${(PORTON.largo - PORTON.hoja) * E.abierto / 100},0)`);
+
+  // Mapa
+  E.humedad >= UMBRAL_HUMEDO ? regadas.add(PARCELA_SENSOR) : regadas.delete(PARCELA_SENSOR);
+  for (const g of $("m-capa").children) g.firstChild.classList.toggle("regada", regadas.has(+g.dataset.id));
+  if ($("m-hum-mapa")) $("m-hum-mapa").textContent = h + "%";
+  $("m-txt").textContent = regadas.has(PARCELA_SENSOR) ? "Regada: se pinta de azul" : "Sin regar todavía";
+}
+function pintarGrafico() {
+  historia.push({ h: E.humedad, b: E.bomba });
+  if (historia.length > 120) historia.shift();
+  const paso = 600 / 119, y = v => 170 - v * 1.7;
+  $("g-linea").setAttribute("points", historia.map((p, i) => `${(i * paso).toFixed(1)},${y(p.h).toFixed(1)}`).join(" "));
+  let r = "";
+  historia.forEach((p, i) => { if (p.b) r += `<rect x="${(i * paso).toFixed(1)}" y="174" width="${(paso + .5).toFixed(1)}" height="12" fill="#2f7fc1"/>`; });
+  $("g-bomba").innerHTML = r;
+}
+
+dibujarMapa();
+let ultimo = performance.now();
+setInterval(() => {
+  const ahora = performance.now(), dt = Math.min(.5, (ahora - ultimo) / 1000); ultimo = ahora;
+  if (!(vivo && vivoOk)) simular(dt);
+  pintar();
+}, 100);
+setInterval(pintarGrafico, 250);
+pintar(); pintarVivo();
+ir((parseInt(location.hash.slice(1)) || 1) - 1);
+requestAnimationFrame(() => $("escenario").classList.add("listo"));
+</script>
+</body>
+</html>
