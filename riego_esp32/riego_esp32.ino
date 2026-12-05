@@ -1,6 +1,7 @@
-// Riego automático: ESP32 + sensor de humedad capacitivo + relé + bomba + WiFi
-// Sensor AOUT -> GPIO32 (ADC1)   Relé IN -> GPIO16
-// Portón: motor 28BYJ-48 con driver ULN2003 -> IN1=GPIO18 IN2=GPIO19 IN3=GPIO21 IN4=GPIO22
+// Riego automático: ESP32 + sensor de humedad capacitivo + driver L298N + 2 bombas + WiFi
+// Sensor AOUT -> GPIO32 (ADC1)
+// Bombas (L298N): IN1=GPIO16 (bomba 1)  IN3=GPIO17 (bomba 2)  IN2=GPIO26 e IN4=GPIO25 siempre en LOW
+// Portón: microservo SG90 de 9 g -> señal en GPIO18
 // Desde el celular: abrir http://riego.local  (o la IP que muestra el Monitor Serie)
 //
 // WiFi: si no encuentra la red guardada, crea la red "Riego-Config".
@@ -11,7 +12,6 @@
 #include <WebServer.h>
 #include <ESPmDNS.h>
 #include <WiFiManager.h>   // librería "WiFiManager" de tzapu
-#include <AccelStepper.h>  // librería "AccelStepper"
 #include "mapa_web.h"      // mapa de la finca (se genera con mapa/generar_header.py)
 
 #include "secrets.h"  // copiar secrets.h.example como secrets.h
@@ -22,8 +22,9 @@ const int PIN_BOTON_BOOT = 0;                     // botón BOOT de la placa
 const unsigned long BOTON_RESET_MS = 5000;
 
 const int PIN_SENSOR = 32;
-const int PIN_RELE   = 16;
-const bool RELE_ACTIVO_BAJO = false;   // la mayoría de módulos relé se activan con LOW
+// Bombas en el driver L298N: IN1 (GPIO16) -> bomba 1, IN3 (GPIO17) -> bomba 2; IN2 a GPIO26, IN4 a GPIO25
+const int PIN_BOMBA[2] = {16, 17};
+const int PIN_IN2_LOW = 26, PIN_IN4_LOW = 25;   // IN2 e IN4 del L298N: siempre en LOW (hacen de GND)
 
 // --- CALIBRAR: ver valores en el Monitor Serie ---
 const int VALOR_SECO   = 3200;  // lectura con sensor al aire
@@ -33,52 +34,78 @@ const int UMBRAL_ENCENDER = 35; // % humedad: por debajo, riega
 const int UMBRAL_APAGAR   = 60; // % humedad: por encima, deja de regar
 const int UMBRAL_HUMEDO   = 60; // % humedad: desde acá la parcela se pinta como regada en el mapa
 
-const unsigned long RIEGO_MAX_MS = 30UL * 1000;  // seguridad: máx 30 s seguidos
+// Las bombas riegan por turnos (nunca las dos juntas) para no agotar la pila
+const unsigned long RIEGO_MAX_MS = 15UL * 1000;  // seguridad: máx 15 s por bomba en cada turno
 const unsigned long PAUSA_MS     = 10UL * 1000;  // espera tras riego para que el agua se absorba
-const unsigned long MANUAL_MS    = 10UL * 1000;  // duración de un riego manual desde el celular
+const unsigned long MANUAL_MS    = 10UL * 1000;  // riego manual: tiempo de cada bomba
+const unsigned long ENTRE_BOMBAS_MS = 1000;       // pausa entre apagar una bomba y prender la otra
 
-// --- PORTÓN (motor paso a paso 28BYJ-48 + ULN2003) ---
-const int PIN_IN1 = 18, PIN_IN2 = 19, PIN_IN3 = 21, PIN_IN4 = 22;
-const long PASOS_POR_VUELTA = 4096;               // 28BYJ-48 en medio paso
-const long PASOS_RECORRIDO  = 2 * PASOS_POR_VUELTA; // largo del portón: 2 vueltas
-const float VELOCIDAD_MAX   = 300;                // pasos/seg (más de ~1000 pierde pasos)
-const float ACELERACION     = 200;                // pasos/seg²
-// Al encender se asume que el portón está CERRADO (posición 0)
+// --- PORTÓN (microservo SG90 de 9 g) ---
+const int PIN_SERVO      = 18;    // cable de señal del servo (naranja o amarillo)
+const int ANGULO_CERRADO = 0;     // grados del servo con el portón cerrado
+const int ANGULO_ABIERTO = 90;    // grados del servo con el portón abierto
+const unsigned long RECORRIDO_MS = 2000;   // cuánto tarda en abrir o cerrar del todo
+const int PULSO_MIN_US = 500, PULSO_MAX_US = 2400;   // pulso del SG90 para 0° y 180°
+const unsigned long SOLTAR_MS = 600;   // al llegar mantiene la señal este tiempo y después la corta
+// Al encender lleva el portón a CERRADO (el servo sabe en qué ángulo está, no hace falta suponerlo)
 
-// AccelStepper usa el orden IN1, IN3, IN2, IN4 para el ULN2003
-AccelStepper porton(AccelStepper::HALF4WIRE, PIN_IN1, PIN_IN3, PIN_IN2, PIN_IN4);
-bool motorActivo = false;
+float posPorton = 0;       // 0 = cerrado ... 100 = abierto (porcentaje del recorrido)
+float destinoPorton = 0;
+bool servoActivo = false;
+unsigned long ultimoPasoServo = 0, llegadaServo = 0;
 
-void moverPorton(long destino) {
-  porton.enableOutputs();
-  porton.moveTo(destino);
-  motorActivo = true;
+void escribirServo(float pct) {
+  float angulo = ANGULO_CERRADO + (ANGULO_ABIERTO - ANGULO_CERRADO) * pct / 100.0;
+  float us = PULSO_MIN_US + (PULSO_MAX_US - PULSO_MIN_US) * angulo / 180.0;
+  ledcWrite(PIN_SERVO, (uint32_t)(us * 65535.0 / 20000.0));   // 50 Hz = período de 20000 us
+}
+
+void moverPorton(float destino) {   // destino en porcentaje: 0 = cerrado, 100 = abierto
+  destinoPorton = constrain(destino, 0.0f, 100.0f);
+  servoActivo = true;
+  llegadaServo = 0;
+  ultimoPasoServo = millis();
+  escribirServo(posPorton);
 }
 
 void pararPorton() {
-  porton.stop();   // frena con desaceleración
+  destinoPorton = posPorton;   // se queda donde está
 }
 
+// Mueve el servo de a poco para que el portón no pegue un latigazo; se llama seguido desde loop()
 void atenderPorton() {
-  if (!motorActivo) return;
-  porton.run();
-  if (porton.distanceToGo() == 0) {
-    porton.disableOutputs();   // apaga las bobinas para que el motor no caliente
-    motorActivo = false;
+  if (!servoActivo) return;
+  unsigned long ahora = millis();
+  if (posPorton != destinoPorton) {
+    float paso = (ahora - ultimoPasoServo) * 100.0 / RECORRIDO_MS;
+    if (paso < 1.0) return;   // un paso cada 20 ms, igual que el período del servo
+    ultimoPasoServo = ahora;
+    if (posPorton < destinoPorton) posPorton = min(posPorton + paso, destinoPorton);
+    else                           posPorton = max(posPorton - paso, destinoPorton);
+    escribirServo(posPorton);
+    llegadaServo = 0;
+  } else {
+    if (llegadaServo == 0) llegadaServo = ahora;
+    if (ahora - llegadaServo >= SOLTAR_MS) {
+      ledcWrite(PIN_SERVO, 0);   // corta la señal: el servo queda suelto, no zumba ni calienta
+      servoActivo = false;
+    }
   }
 }
 
 const char* estadoPorton() {
-  if (porton.distanceToGo() > 0) return "abriendo";
-  if (porton.distanceToGo() < 0) return "cerrando";
-  if (porton.currentPosition() <= 0) return "cerrado";
-  if (porton.currentPosition() >= PASOS_RECORRIDO) return "abierto";
+  if (posPorton < destinoPorton) return "abriendo";
+  if (posPorton > destinoPorton) return "cerrando";
+  if (posPorton <= 0) return "cerrado";
+  if (posPorton >= 100) return "abierto";
   return "detenido";
 }
 
 WebServer server(80);
 
-bool bombaEncendida = false;
+bool bombaEncendida = false;   // hay un ciclo de riego en curso
+int bombaActiva = 0;           // 0 = ninguna, 1 o 2 = la que está regando
+unsigned long inicioTurno = 0;
 bool modoAuto = true;
 unsigned long inicioRiego = 0;
 unsigned long finRiego = 0;
@@ -87,11 +114,34 @@ unsigned long ultimaLectura = 0;
 int humedad = 0;
 int adcCrudo = 0;
 
-void setBomba(bool on, unsigned long duracion = RIEGO_MAX_MS) {
+void encenderSolo(int n) {   // n = 0 apaga las dos; nunca quedan las dos prendidas
+  for (int i = 0; i < 2; i++) digitalWrite(PIN_BOMBA[i], (i + 1 == n) ? HIGH : LOW);
+  bombaActiva = n;
+  inicioTurno = millis();
+}
+
+bool cicloManual = false;   // el ciclo en curso lo pidió una persona, no el sensor
+int soloBomba = 0;   // 0 = ciclo completo (bomba 1 y después bomba 2); 1 o 2 = solo esa bomba
+
+// Inicia o corta un ciclo: bomba 1 durante `duracion`, después bomba 2 durante `duracion`.
+// Con `solo` = 1 o 2 prende únicamente esa bomba durante `duracion`.
+// `manual` = lo pidió una persona (botón o USB): corre su tiempo completo aunque la tierra esté húmeda.
+void setBomba(bool on, unsigned long duracion = RIEGO_MAX_MS, int solo = 0, bool manual = false) {
   bombaEncendida = on;
-  digitalWrite(PIN_RELE, (on ^ RELE_ACTIVO_BAJO) ? HIGH : LOW);
-  if (on) { inicioRiego = millis(); duracionRiego = duracion; }
-  else    { finRiego = millis(); }
+  soloBomba = on ? solo : 0;
+  cicloManual = on && manual;
+  if (on) { inicioRiego = millis(); duracionRiego = duracion; encenderSolo(solo == 2 ? 2 : 1); }
+  else    { encenderSolo(0); finRiego = millis(); }
+}
+
+// Pasa de la bomba 1 a la 2 y termina el ciclo; se llama seguido desde loop()
+void atenderTurnos() {
+  if (!bombaEncendida) return;
+  unsigned long t = millis() - inicioTurno;
+  if (soloBomba && t >= duracionRiego) setBomba(false);
+  else if (bombaActiva == 1 && t >= duracionRiego) { encenderSolo(0); bombaActiva = -2; inicioTurno = millis(); }
+  else if (bombaActiva == -2 && t >= ENTRE_BOMBAS_MS) encenderSolo(2);
+  else if (bombaActiva == 2 && t >= duracionRiego) setBomba(false);
 }
 
 void leerHumedad() {
@@ -99,9 +149,9 @@ void leerHumedad() {
   for (int i = 0; i < 10; i++) { suma += analogRead(PIN_SENSOR); }
   adcCrudo = suma / 10;
   humedad = constrain(map(adcCrudo, VALOR_SECO, VALOR_MOJADO, 0, 100), 0, 100);
-  Serial.printf("ADC=%d  humedad=%d%%  bomba=%s  modo=%s  porton=%s pos=%ld\n", adcCrudo, humedad,
-                bombaEncendida ? "ON" : "OFF", modoAuto ? "AUTO" : "MANUAL",
-                estadoPorton(), porton.currentPosition());
+  Serial.printf("ADC=%d  humedad=%d%%  bomba=%s(%d)  modo=%s  porton=%s pos=%d%%\n", adcCrudo, humedad,
+                bombaEncendida ? "ON" : "OFF", bombaActiva, modoAuto ? "AUTO" : "MANUAL",
+                estadoPorton(), (int)lround(posPorton));
 }
 
 // ---------- Página web ----------
@@ -160,11 +210,13 @@ const char PAGINA[] PROGMEM = R"HTML(
   <h2>💧 Riego · Parcela 1 Pinot Noir</h2>
   <div class="big" id="h">--%</div>
   <div class="bar"><div class="fill" id="f" style="width:0"></div></div>
-  <div class="st">Bomba: <b id="b">--</b> · Modo: <b id="m">--</b></div>
+  <div class="st">Bombas: <b id="b">--</b> · Modo: <b id="m">--</b></div>
   <div class="muted">ADC: <span id="a">--</span></div>
   <div class="btns">
-   <button class="on" onclick="cmd('regar')">Regar 10 s</button>
+   <button class="on" onclick="cmd('regar')">Regar (10 s c/u)</button>
    <button class="off" onclick="cmd('parar')">Parar</button>
+   <button class="on" onclick="cmd('regar?bomba=1')">Solo bomba 1 (10 s)</button>
+   <button class="on" onclick="cmd('regar?bomba=2')">Solo bomba 2 (10 s)</button>
    <button class="mode" onclick="cmd('modo')">Cambiar modo auto/manual</button>
   </div>
  </section>
@@ -184,7 +236,7 @@ const char PAGINA[] PROGMEM = R"HTML(
 async function act(){
  try{const r=await fetch('/estado');const d=await r.json();
   h.textContent=d.humedad+'%';f.style.width=d.humedad+'%';
-  b.textContent=d.bomba?'ENCENDIDA':'apagada';m.textContent=d.auto?'AUTO':'MANUAL';a.textContent=d.adc;
+  b.textContent=d.bomba?(d.activa?'regando bomba '+d.activa:'cambiando de bomba'):'apagadas';m.textContent=d.auto?'AUTO':'MANUAL';a.textContent=d.adc;
   pe.textContent=d.porton.toUpperCase();pf.style.width=d.abierto+'%';pp.textContent=d.abierto;
   conn.textContent='● en línea · '+new Date().toLocaleTimeString();conn.style.color='var(--verde)';
  }catch(e){conn.textContent='● sin conexión';conn.style.color='var(--rojo)';}
@@ -195,11 +247,11 @@ act();setInterval(act,2000);
 )HTML";
 
 void enviarEstado() {
-  char json[160];
-  long abierto = constrain(porton.currentPosition() * 100 / PASOS_RECORRIDO, 0, 100);
+  char json[192];
+  long abierto = lround(posPorton);
   snprintf(json, sizeof(json),
-           "{\"humedad\":%d,\"adc\":%d,\"bomba\":%s,\"auto\":%s,\"porton\":\"%s\",\"abierto\":%ld}",
-           humedad, adcCrudo, bombaEncendida ? "true" : "false", modoAuto ? "true" : "false",
+           "{\"humedad\":%d,\"adc\":%d,\"bomba\":%s,\"activa\":%d,\"auto\":%s,\"porton\":\"%s\",\"abierto\":%ld}",
+           humedad, adcCrudo, bombaEncendida ? "true" : "false", bombaActiva > 0 ? bombaActiva : 0, modoAuto ? "true" : "false",
            estadoPorton(), abierto);
   server.sendHeader("Access-Control-Allow-Origin", "*");  // lo usa también el mapa abierto como archivo
   server.send(200, "application/json", json);
@@ -286,10 +338,15 @@ void iniciarServidor() {
   MDNS.begin("riego");
   server.on("/", [] { server.send_P(200, "text/html", PAGINA); });
   server.on("/estado", enviarEstado);
-  server.on("/regar", HTTP_POST, [] { setBomba(true, MANUAL_MS); enviarEstado(); });
+  // /regar hace el ciclo completo; /regar?bomba=1 o /regar?bomba=2 prende solo esa bomba
+  server.on("/regar", HTTP_POST, [] {
+    int solo = server.arg("bomba").toInt();
+    setBomba(true, MANUAL_MS, (solo == 1 || solo == 2) ? solo : 0, true);
+    enviarEstado();
+  });
   server.on("/parar", HTTP_POST, [] { setBomba(false); enviarEstado(); });
   server.on("/modo",  HTTP_POST, [] { modoAuto = !modoAuto; enviarEstado(); });
-  server.on("/abrir",   HTTP_POST, [] { moverPorton(PASOS_RECORRIDO); enviarEstado(); });
+  server.on("/abrir",   HTTP_POST, [] { moverPorton(100); enviarEstado(); });
   server.on("/cerrar",  HTTP_POST, [] { moverPorton(0); enviarEstado(); });
   server.on("/detener", HTTP_POST, [] { pararPorton(); enviarEstado(); });
   server.on("/mapa", [] { server.send_P(200, "text/html", MAPA_HTML); });
@@ -331,29 +388,35 @@ void revisarBotonReset() {
 
 void setup() {
   Serial.begin(115200);
-  pinMode(PIN_RELE, OUTPUT);
+  for (int i = 0; i < 2; i++) pinMode(PIN_BOMBA[i], OUTPUT);
+  pinMode(PIN_IN4_LOW, OUTPUT); digitalWrite(PIN_IN4_LOW, LOW);
+  pinMode(PIN_IN2_LOW, OUTPUT); digitalWrite(PIN_IN2_LOW, LOW);
   setBomba(false);
   finRiego = 0;
   analogSetPinAttenuation(PIN_SENSOR, ADC_11db);
 
   pinMode(PIN_BOTON_BOOT, INPUT_PULLUP);
-  porton.setMaxSpeed(VELOCIDAD_MAX);
-  porton.setAcceleration(ACELERACION);
-  porton.setCurrentPosition(0);   // se asume cerrado al encender
-  porton.disableOutputs();
+  ledcAttach(PIN_SERVO, 50, 16);   // 50 Hz, 16 bits
+  moverPorton(0);                  // arranca cerrado
   conectarWiFi();
 }
 
 void loop() {
   revisarBotonReset();
   atenderPorton();
+  atenderTurnos();
 
-  // Comandos por USB (Monitor Serie): a = abrir, c = cerrar, d = detener
+  // Comandos por USB (Monitor Serie): a = abrir, c = cerrar, d = detener, r = regar, p = parar, m = modo
   if (Serial.available()) {
     char c = Serial.read();
-    if (c == 'a') { Serial.println(">> Abrir portón");   moverPorton(PASOS_RECORRIDO); }
+    if (c == 'a') { Serial.println(">> Abrir portón");   moverPorton(100); }
     if (c == 'c') { Serial.println(">> Cerrar portón");  moverPorton(0); }
     if (c == 'd') { Serial.println(">> Detener portón"); pararPorton(); }
+    // Bombas por USB (sirve sin WiFi): r = regar en MANUAL, 1 / 2 = solo esa bomba, p = parar, m = cambiar modo
+    if (c == 'r') { modoAuto = false; Serial.println(">> Riego manual: bomba 1 y después bomba 2"); setBomba(true, MANUAL_MS, 0, true); }
+    if (c == '1' || c == '2') { modoAuto = false; Serial.printf(">> Solo bomba %c\n", c); setBomba(true, MANUAL_MS, c - '0', true); }
+    if (c == 'p') { Serial.println(">> Parar bombas"); setBomba(false); }
+    if (c == 'm') { modoAuto = !modoAuto; Serial.println(modoAuto ? ">> Modo AUTO" : ">> Modo MANUAL"); }
   }
 
   if (servidorIniciado) {
@@ -377,8 +440,8 @@ void loop() {
 
   if (bombaEncendida) {
     // El límite de tiempo aplica siempre, también en riego manual
-    bool mojado = modoAuto && humedad >= UMBRAL_APAGAR;
-    if (mojado || ahora - inicioRiego >= duracionRiego) setBomba(false);
+    // El tiempo de cada bomba lo maneja atenderTurnos()
+    if (modoAuto && !cicloManual && humedad >= UMBRAL_APAGAR) setBomba(false);
   } else if (modoAuto && humedad < UMBRAL_ENCENDER &&
              (finRiego == 0 || ahora - finRiego >= PAUSA_MS)) {
     setBomba(true);

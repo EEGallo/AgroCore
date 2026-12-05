@@ -4,7 +4,7 @@ Proyecto de automatización de la Finca Abuelo Nito.
 
 ## Riego automático con ESP32
 
-El ESP32 mide la humedad de la tierra con un sensor capacitivo y enciende una bomba de agua a través de un relé cuando la tierra está seca. También muestra una página web para ver la humedad y manejar la bomba desde el celular.
+El ESP32 mide la humedad de la tierra con un sensor capacitivo y enciende dos bombas de agua, por turnos, a través de un driver L298N cuando la tierra está seca. También muestra una página web para ver la humedad y manejar las bombas y el portón desde el celular.
 
 El código está en [`riego_esp32/riego_esp32.ino`](riego_esp32/riego_esp32.ino).
 
@@ -12,14 +12,15 @@ El código está en [`riego_esp32/riego_esp32.ino`](riego_esp32/riego_esp32.ino)
 
 - ESP32 (probado con ESP32-D0WD-V3, módulo WROOM)
 - Sensor de humedad capacitivo v1.2
-- Módulo relé de 5V
-- Bomba de agua de 5–12V
-- Fuente para la bomba (pila de 9V para pruebas; para uso continuo, una fuente de pared o un portapilas)
+- Driver de motores L298N
+- 2 bombas de agua de 5–12V
+- Microservo SG90 de 9 g (portón)
+- Fuente para las bombas (pila de 9V para pruebas; para uso continuo, una fuente de pared o un portapilas)
 - Cable USB que **pase datos** (no solo carga)
 
 ### Conexiones
 
-Hay **dos circuitos separados**: el de control (ESP32, sensor y relé) y el de potencia (pila y bomba).
+Hay **dos circuitos**: el de control (ESP32, sensor y entradas del L298N) y el de potencia (pila y bombas). Solo comparten el GND.
 
 #### Circuito de control
 
@@ -28,59 +29,46 @@ Hay **dos circuitos separados**: el de control (ESP32, sensor y relé) y el de p
 | Sensor de humedad | VCC | **VIN (5V)** |
 | Sensor de humedad | GND | GND |
 | Sensor de humedad | AOUT | **GPIO32** |
-| Módulo relé | VCC | VIN (5V) |
-| Módulo relé | GND | GND |
-| Módulo relé | IN | **GPIO16** |
+| L298N | IN1 (bomba 1) | **GPIO16** |
+| L298N | IN2 | **GPIO26** (el programa lo deja siempre en LOW) |
+| L298N | IN3 (bomba 2) | **GPIO17** |
+| L298N | IN4 | **GPIO25** (el programa lo deja siempre en LOW) |
+| L298N | GND (tornillo del medio) | GND |
+
+IN2 e IN4 también pueden ir directo a GND; se usan GPIO26 y GPIO25 porque la placa tiene pocos pines GND.
 
 #### Circuito de potencia
 
-```
-                    ┌──────────────────────────┐
-   ESP32            │      MÓDULO RELÉ 5V      │
- ┌────────┐         │                          │
- │  VIN 5V├─────────┤ VCC                  NO ├───────┐
- │   GND  ├─────────┤ GND                 COM ├───┐   │
- │ GPIO16 ├─────────┤ IN                   NC │   │   │  (NC no se usa)
- └────────┘         └──────────────────────────┘   │   │
-                                                   │   │
-                         ┌───────────┐             │   │
-                         │  PILA 9V  │             │   │
-                         │  (+)  (−) │             │   │
-                         └───┬────┬──┘             │   │
-                             │    │                │   │
-                             └────┼────────────────┘   │
-                                  │   (+) pila → COM   │
-                                  │                    │
-                                  │   ┌─────────┐      │
-                                  │   │  BOMBA  │      │
-                                  └───┤(−)   (+)├──────┘
-                                      └─────────┘
-```
-
-- (+) de la pila → **COM** del relé
-- **NO** del relé → (+) de la bomba
-- (−) de la bomba → (−) de la pila
-
-Se usa **NO** (normalmente abierto): si el ESP32 se apaga o se reinicia, la bomba queda apagada.
-
-#### Portón corredizo (motor paso a paso 28BYJ-48 + ULN2003)
-
-El motor se enchufa al conector blanco del módulo ULN2003.
-
-| Módulo ULN2003 | Pin del ESP32 |
+| L298N | Va a |
 |---|---|
-| IN1 | **GPIO18** |
-| IN2 | **GPIO19** |
-| IN3 | **GPIO21** |
-| IN4 | **GPIO22** |
-| + (5V) | VIN (5V) |
-| − (GND) | GND |
+| +12V (VS) | (+) de la pila |
+| GND (tornillo del medio) | (−) de la pila **y** GND del ESP32 |
+| 5V | sin conectar |
+| ENA y ENB | jumpers puestos (sin ellos las bombas no arrancan) |
+| OUT1 y OUT2 | bomba 1 |
+| OUT3 y OUT4 | bomba 2 |
 
-El motor consume unos 240 mA. Si la placa se reinicia cuando arranca, alimentar el ULN2003 con una fuente de 5V aparte, uniendo su GND con el GND del ESP32. No usar la pila de 9V.
+- El LED rojo del L298N prende cuando le llega la pila.
+- Si una bomba gira pero no tira agua, invertir sus dos cables.
+- El L298N pierde unos 2 V: con una pila de 9V las bombas reciben unos 7 V.
+- Conectar la pila al final y tocar la placa: si algo se calienta, desconectar la pila enseguida.
+
+#### Portón (microservo SG90 de 9 g)
+
+El servo tiene un cable de 3 hilos:
+
+| Cable del servo | Pin del ESP32 |
+|---|---|
+| Naranja o amarillo (señal) | **GPIO18** |
+| Rojo (+5V) | VIN (5V) |
+| Marrón o negro (GND) | GND |
+
+El servo se alimenta con 5V: no usar el pin 3V3 ni la pila de 9V. Si la placa se reinicia cuando el servo se mueve, poner un capacitor de 470 µF o más entre 5V y GND, cerca del servo.
 
 ### ⚠️ Errores que ya cometimos (para no repetirlos)
 
-- **La pila nunca va al VCC del relé ni a ningún pin del ESP32.** Solo alimenta la bomba, pasando por COM/NO del relé.
+- **El (+) de la pila nunca va a ningún pin del ESP32.** Va solo al tornillo +12V del L298N. Lo único que se comparte es el GND.
+- **Nunca conectar nada a los pines CMD, CLK, SD0, SD1, SD2 o SD3.** Son los de la memoria flash y están al lado de un GND. Con un cable ahí la placa no arranca (`invalid header` en el Monitor Serie); así se dañó nuestro primer ESP32.
 - **Revisá la polaridad del sensor.** Con VCC y GND invertidos el sensor no mide nada (marca ~0).
 - **El sensor necesita 5V.** Los sensores con chip NE555 no funcionan con 3.3V: dan una lectura cercana a 0. Los que tienen TLC555 sí andan con 3.3V.
 - **El sensor se mete en el agua solo hasta la línea blanca.** Los componentes de arriba no pueden mojarse.
@@ -124,8 +112,9 @@ Valores medidos con nuestro sensor a 5V: seco ≈ 3200, mojado ≈ 1280.
 ### Cómo funciona
 
 - Lee la humedad cada segundo (promedio de 10 lecturas).
-- **Por debajo de 35%** enciende la bomba; **por encima de 60%** la apaga.
-- **Seguridad:** la bomba nunca riega más de 30 segundos seguidos.
+- **Por debajo de 35%** empieza un ciclo de riego; **por encima de 60%** lo corta.
+- Las bombas riegan **por turnos, nunca las dos juntas**, para no agotar la pila: bomba 1, un segundo de espera y bomba 2.
+- **Seguridad:** cada bomba riega como máximo 15 segundos por ciclo.
 - Después de cada riego espera `PAUSA_MS` antes de volver a regar. Está en 10 segundos para pruebas; con plantas de verdad conviene 1 minuto o más.
 - Si el WiFi se corta, el riego automático sigue funcionando.
 
@@ -138,9 +127,14 @@ Todos estos valores se ajustan al principio de `riego_esp32.ino`.
 
 La página muestra la humedad, el estado de la bomba y el modo, con botones para:
 
-- **Regar 10 s**
+- **Regar (10 s c/u)**: bomba 1 y después bomba 2
+- **Solo bomba 1** y **Solo bomba 2**: prenden únicamente esa bomba durante 10 segundos
 - **Parar**
-- **Cambiar modo** AUTO / MANUAL (en MANUAL solo riega con el botón)
+- **Cambiar modo** AUTO / MANUAL (en MANUAL solo riega con los botones)
+
+Lo que se pide con un botón corre su tiempo completo aunque el sensor marque húmedo.
+
+Sin WiFi, las bombas y el portón también se manejan desde el Monitor Serie: `r` regar, `1` o `2` una sola bomba, `p` parar, `m` cambiar modo, `a` abrir, `c` cerrar, `d` detener.
 
 La página no tiene contraseña: cualquiera conectado a la red puede usarla.
 
@@ -158,10 +152,10 @@ La página principal (http://riego.local) muestra el panel **AgroCore**: el mapa
 
 En la página web hay una tarjeta **Portón** con botones **Abrir**, **Cerrar** y **Detener**, el estado y una barra con cuánto está abierto.
 
-- Al encender, el ESP32 **supone que el portón está cerrado** (no hay sensores de fin de recorrido). Si se corta la luz a mitad de camino, cerrarlo a mano antes de encender.
-- El recorrido completo es `PASOS_RECORRIDO` (2 vueltas, unos 12 segundos). Se ajusta al principio del código según el largo del portón.
-- Con el motor quieto se corta la corriente de las bobinas para que no se caliente.
-- Requiere la librería **AccelStepper** (`arduino-cli lib install AccelStepper`).
+- El servo gira **90 grados** entre cerrado y abierto, y tarda unos 2 segundos para que el portón no pegue un latigazo.
+- Al encender, el ESP32 lleva el portón a **cerrado**.
+- Los ángulos (`ANGULO_CERRADO`, `ANGULO_ABIERTO`) y el tiempo (`RECORRIDO_MS`) se ajustan al principio del código. Si el portón abre para el lado contrario, intercambiar los dos ángulos.
+- Al llegar, se corta la señal y el servo queda suelto, así no zumba ni se calienta.
 
 ### Si la placa se reinicia cuando arranca la bomba
 
