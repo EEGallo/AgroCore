@@ -60,7 +60,7 @@
   .tres .icono { width:150px; height:150px; border-radius:36px; margin-bottom:10px; }
   .tres .icono svg { width:90px; height:90px; }
   .tres h4 { margin:0; font-size:46px; }
-  .tres p { margin:0; font-size:29px; line-height:1.4; color:var(--muted); }
+  .tres p { margin:0; font-size:26px; line-height:1.4; color:var(--muted); }
   .tres .dato { margin-top:auto; font-size:25px; font-weight:700; }
 
   /* 3 · Las piezas */
@@ -123,6 +123,21 @@
   .qr-url { font-size:40px; font-weight:700; color:var(--verde); margin-bottom:36px; }
   .esq-movil, .solo-v { display:none; }
 
+  /* Fotos de referencia */
+  .tres .foto { display:block; width:calc(100% + 80px); max-width:none; height:240px; margin:-40px -40px 6px; object-fit:cover; border-radius:17px 17px 0 0; }
+  .fotos { display:grid; grid-template-columns:repeat(4,1fr); gap:20px; margin-top:16px; }
+  .fotos figure { margin:0; display:flex; align-items:center; gap:16px; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:10px; }
+  .fotos img { width:150px; height:112px; object-fit:cover; border-radius:8px; flex:none; }
+  .fotos figcaption { font-size:18px; color:var(--muted); line-height:1.3; }
+  .fotos figcaption b { display:block; font-size:22px; color:var(--fg); }
+  .creditos { margin:14px 0 0; font-size:14px; line-height:1.5; color:var(--muted); }
+  .creditos a { color:inherit; }
+
+  /* Equipo */
+  .equipo { display:grid; grid-template-columns:repeat(4,1fr); gap:24px; flex:1; align-content:center; }
+  .equipo .card { align-items:center; text-align:center; gap:18px; padding:36px 20px; font-size:30px; line-height:1.2; }
+  .ini { width:104px; height:104px; border-radius:50%; background:var(--verde-suave); color:var(--verde); font-size:38px; font-weight:700; display:grid; place-items:center; letter-spacing:.02em; }
+
   /* Barra inferior */
   #pie { position:absolute; left:0; right:0; bottom:0; height:56px; display:flex; align-items:center; gap:16px; padding:0 28px; background:var(--card); border-top:1px solid var(--line); font-size:17px; color:var(--muted); z-index:5; }
   #pie .marca { display:flex; align-items:center; gap:10px; font-weight:700; color:var(--fg); font-size:19px; }
@@ -160,6 +175,12 @@
     .tres .icono { width:76px; height:76px; border-radius:20px; margin:0; } .tres .icono svg { width:46px; height:46px; }
     .tres h4 { font-size:27px; } .tres p { font-size:18px; } .tres .dato { font-size:17px; margin-top:6px; }
 
+    .tres .foto { width:calc(100% + 44px); height:170px; margin:-22px -22px 4px; border-radius:15px 15px 0 0; }
+    .fotos { grid-template-columns:1fr 1fr; gap:10px; } .fotos figure { flex-direction:column; align-items:stretch; gap:8px; padding:8px; }
+    .fotos img { width:100%; height:110px; } .fotos figcaption { font-size:14px; } .fotos figcaption b { font-size:16px; }
+    .creditos { font-size:12px; }
+    .equipo { grid-template-columns:1fr 1fr; gap:10px; } .equipo .card { padding:18px 10px; gap:10px; font-size:18px; }
+    .ini { width:60px; height:60px; font-size:22px; }
     .esq-grande { display:none; } .esq-movil { display:flex; flex-direction:column; gap:12px; }
     .esq-movil .fila { display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:20px; }
     .esq-movil .pz { border:2px solid var(--line); border-radius:10px; padding:7px 12px; font-size:17px; font-weight:700; background:#fff; }
@@ -215,19 +236,19 @@
     <p class="sub">Un ESP32 cuida la finca: mide la tierra, riega cuando hace falta y deja ver todo desde una página web.</p>
     <div class="tres">
       <div class="card">
-        <div class="icono" style="background:var(--agua-suave)"><svg width="54" height="54" viewBox="0 0 24 24"><path d="M12 2.5S5 10.2 5 15a7 7 0 0 0 14 0c0-4.8-7-12.5-7-12.5z" fill="#2f7fc1"/></svg></div>
+        <img class="foto" src="img/goteo.jpg" alt="Riego por goteo al pie de una vid">
         <h4>Riega solo</h4>
         <p>Un sensor mide la humedad de la tierra. Si está seca, el ESP32 enciende la bomba; cuando ya está húmeda, la apaga.</p>
         <div class="dato" style="color:var(--agua)">Enciende a 35% · apaga a 60%</div>
       </div>
       <div class="card">
-        <div class="icono" style="background:var(--porton-suave)"><svg width="54" height="54" viewBox="0 0 24 24"><rect x="2" y="7" width="14" height="10" rx="1.5" fill="#c9802c"/><path d="M5.5 8v8M9 8v8M12.5 8v8" stroke="#fff" stroke-width="1.3"/><path d="M2 19h20" stroke="#8a8f94" stroke-width="2" stroke-linecap="round"/></svg></div>
+        <img class="foto" src="img/porton.jpg" alt="Motor de un portón corredizo">
         <h4>Mueve el portón</h4>
         <p>Un motor paso a paso abre y cierra el portón corredizo con un botón, y la página muestra cuánto está abierto.</p>
         <div class="dato" style="color:var(--porton)">Abrir · Cerrar · Detener</div>
       </div>
       <div class="card">
-        <div class="icono" style="background:var(--verde-suave)"><svg width="54" height="54" viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z" fill="#3a8f55"/><path d="M9 4v14M15 6v14" stroke="#fff" stroke-width="1.3"/></svg></div>
+        <img class="foto" src="img/vinedo.jpg" alt="Hileras de un viñedo en Mendoza">
         <h4>Muestra la finca</h4>
         <p>Un mapa con las 34 parcelas marca cuáles están regadas. La que tiene sensor se pinta sola.</p>
         <div class="dato" style="color:var(--verde)">34 parcelas · 1 con sensor</div>
@@ -273,6 +294,12 @@
         <text class="det" x="1446" y="240" style="text-anchor:end">La bomba tiene su propia fuente: el relé le abre o le corta el paso.</text>
         <text class="det" x="1446" y="520" style="text-anchor:end">El motor gira en pasos contados: el ESP32 sabe cuánto se abrió.</text>
       </svg>
+    </div>
+      <div class="fotos">
+      <figure><img src="img/sensor.jpg" alt="Sensor de humedad clavado en la tierra"><figcaption><b>Sensor</b>mide la humedad</figcaption></figure>
+      <figure><img src="img/esp32.jpg" alt="Placa ESP32"><figcaption><b>ESP32</b>placa con WiFi</figcaption></figure>
+      <figure><img src="img/rele.jpg" alt="Módulo relé de 5 V"><figcaption><b>Relé</b>prende la bomba</figcaption></figure>
+      <figure><img src="img/motor.jpg" alt="Motor 28BYJ-48 con driver ULN2003"><figcaption><b>Motor + ULN2003</b>mueve el portón</figcaption></figure>
     </div>
   </section>
 
@@ -469,6 +496,30 @@
           <li><div>Regá, abrí el portón y marcá parcelas.</div></li>
         </ol>
       </div>
+    </div>
+      <p class="creditos">Las fotos son de referencia, no de la finca. Wikimedia Commons, recortadas:
+      <a href="https://commons.wikimedia.org/wiki/File:ESP32_Dev_Board.jpg">ESP32</a>, Edwiyanto, CC BY-SA 4.0 ·
+      <a href="https://commons.wikimedia.org/wiki/File:Soil_moisture_sensor.JPG">sensor</a>, Sealman, CC BY-SA 4.0 ·
+      <a href="https://commons.wikimedia.org/wiki/File:SRD-05VDC-SL-C_5V_one-channel_relay_module.jpg">relé</a>, Suyash Dwivedi, CC BY-SA 4.0 ·
+      <a href="https://commons.wikimedia.org/wiki/File:28BYJ-48_unipolar_stepper_motor_with_ULN2003_driver.jpg">motor</a>, Kushagra Keshari, CC BY-SA 4.0 ·
+      <a href="https://commons.wikimedia.org/wiki/File:Sliding_electric_gate-001.JPG">portón</a>, NJR ZA, CC BY-SA 3.0 ·
+      <a href="https://commons.wikimedia.org/wiki/File:Bodega_chakana_vi%C3%B1edo_camino.jpg">viñedo</a>, Juan Pelizzatti, CC BY 3.0 ·
+      <a href="https://commons.wikimedia.org/wiki/File:VineyardDrip.JPG">riego</a>, Jeff Vanuga (USDA NRCS), dominio público.</p>
+  </section>
+
+  <!-- 10 · EQUIPO -->
+  <section class="diapo" id="d10">
+    <div class="cab"><span class="n">09</span><h2>Quiénes lo hicimos</h2></div>
+    <p class="sub">Integrantes del proyecto · Nodo Goudge</p>
+    <div class="equipo">
+      <div class="card"><span class="ini">AL</span><b>Ariana Lazo</b></div>
+      <div class="card"><span class="ini">AM</span><b>Abigail Morales</b></div>
+      <div class="card"><span class="ini">JM</span><b>Joel Maturano</b></div>
+      <div class="card"><span class="ini">MB</span><b>Mia Belmonte</b></div>
+      <div class="card"><span class="ini">MS</span><b>Mia Sboccia</b></div>
+      <div class="card"><span class="ini">AR</span><b>Alma Riveros</b></div>
+      <div class="card"><span class="ini">MB</span><b>Matias Battistella</b></div>
+      <div class="card"><span class="ini">BL</span><b>Benja Lucero</b></div>
     </div>
   </section>
 
