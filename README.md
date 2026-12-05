@@ -152,7 +152,7 @@ La página principal (http://riego.local) muestra el panel **AgroCore**: el mapa
 
 En la página web hay una tarjeta **Portón** con botones **Abrir**, **Cerrar** y **Detener**, el estado y una barra con cuánto está abierto.
 
-- El servo gira **90 grados** entre cerrado y abierto, y tarda unos 2 segundos para que el portón no pegue un latigazo.
+- El servo gira **85 grados** entre cerrado y abierto, y tarda unos 2 segundos para que el portón no pegue un latigazo.
 - Al encender, el ESP32 lleva el portón a **cerrado**.
 - Los ángulos (`ANGULO_CERRADO`, `ANGULO_ABIERTO`) y el tiempo (`RECORRIDO_MS`) se ajustan al principio del código. Si el portón abre para el lado contrario, intercambiar los dos ángulos.
 - Al llegar, se corta la señal y el servo queda suelto, así no zumba ni se calienta.

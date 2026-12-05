@@ -43,8 +43,8 @@ const unsigned long ENTRE_BOMBAS_MS = 1000;       // pausa entre apagar una bomb
 // --- PORTÓN (microservo SG90 de 9 g) ---
 const int PIN_SERVO      = 18;    // cable de señal del servo (naranja o amarillo)
 const int ANGULO_CERRADO = 0;     // grados del servo con el portón cerrado
-const int ANGULO_ABIERTO = 90;    // grados del servo con el portón abierto
-const unsigned long RECORRIDO_MS = 2000;   // cuánto tarda en abrir o cerrar del todo
+const int ANGULO_ABIERTO = 85;   // grados del servo con el portón abierto
+const unsigned long RECORRIDO_MS = 1900;   // cuánto tarda en abrir o cerrar del todo (45 grados por segundo)
 const int PULSO_MIN_US = 500, PULSO_MAX_US = 2400;   // pulso del SG90 para 0° y 180°
 const unsigned long SOLTAR_MS = 600;   // al llegar mantiene la señal este tiempo y después la corta
 // Al encender lleva el portón a CERRADO (el servo sabe en qué ángulo está, no hace falta suponerlo)

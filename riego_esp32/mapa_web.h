@@ -25,9 +25,10 @@ const char MAPA_HTML[] PROGMEM = R"MAPA(<!doctype html>
   td, th { border:1px solid #ccc; padding:4px 10px; }
   tr.regada td { background:#d6e9fa; }
   .hum { font-size:14px; font-weight:700; pointer-events:none; text-anchor:middle; fill:#fff; paint-order:stroke; stroke:#1b3d5c; stroke-width:3px; }
-  .riel { stroke:#8a8f94; stroke-width:6; stroke-linecap:round; }
+  .poste { fill:#5b4a36; stroke:#2e2418; stroke-width:1.5; }
+  .arco { fill:none; stroke:#8a8f94; stroke-width:2; stroke-dasharray:4 5; }
   .hoja { fill:#c9802c; stroke:#7a4a12; stroke-width:2; }
-  #hoja { cursor:pointer; transition:transform 1s linear; }
+  #hoja { cursor:pointer; transition:transform 1.9s linear; }   /* 1,9 s: lo que tarda el servo */
   .hoja-barra { stroke:#fff; stroke-width:2; pointer-events:none; }
   .porton-txt { font-size:15px; font-weight:700; fill:#7a4a12; }
   .porton-sub { font-size:12px; fill:#555; }
@@ -48,7 +49,7 @@ const char MAPA_HTML[] PROGMEM = R"MAPA(<!doctype html>
   <polyline class="camino" points="420,600 1250,285"/>
   <polyline class="camino" points="780,710 1200,690 1560,685"/>
   <g id="capa"></g>
-  <!-- PORTÓN: ubicado sobre la entrada del camino. Para moverlo, cambiar PORTON en el script. -->
+  <!-- PORTÓN: gira sobre el poste izquierdo. Para moverlo, cambiar PORTON en el script. -->
   <g id="porton"></g>
   <g transform="translate(290,330)" stroke="#333" fill="#333" font-size="16">
     <line x1="0" y1="-40" x2="0" y2="40"/><line x1="-45" y1="0" x2="45" y2="0"/>
@@ -70,8 +71,9 @@ const INTERVALO_MS = 3000;
 const NS = "http://www.w3.org/2000/svg";
 const regadas = new Set();
 const sensores = new Map();
-// Ubicación del portón en el plano: riel desde (x,y), largo y ancho de la hoja
-const PORTON = { x: 100, y: 785, largo: 200, hoja: 95 };
+// Portón de una hoja que gira: la bisagra está en (x,y), `largo` es el largo de la hoja
+// y `angulo` cuánto gira al abrirse del todo (negativo = hacia arriba en el plano).
+const PORTON = { x: 165, y: 785, largo: 100, angulo: -85 };
 let portonAbierto = 0, portonEstado = "";   // id de parcela -> humedad %
 let umbral = 60;
 const el = (tag, attrs) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
@@ -123,28 +125,34 @@ function dibujar() {
 
 function dibujarPorton() {
   const g = document.getElementById("porton"), P = PORTON;
-  g.appendChild(el("line", { x1: P.x, y1: P.y, x2: P.x + P.largo, y2: P.y, class: "riel" }));
+  // recorrido de la punta de la hoja, de cerrado a abierto
+  const rad = P.angulo * Math.PI / 180;
+  const fx = P.x + P.largo * Math.cos(rad), fy = P.y + P.largo * Math.sin(rad);
+  g.appendChild(el("path", { d: `M ${P.x + P.largo} ${P.y} A ${P.largo} ${P.largo} 0 0 ${P.angulo < 0 ? 0 : 1} ${fx} ${fy}`, class: "arco" }));
   const hoja = el("g", { id: "hoja" });
-  hoja.appendChild(el("rect", { x: P.x, y: P.y - 12, width: P.hoja, height: 18, rx: 3, class: "hoja" }));
+  hoja.appendChild(el("rect", { x: P.x, y: P.y - 7, width: P.largo, height: 14, rx: 3, class: "hoja" }));
   for (let i = 1; i < 5; i++) {
-    const x = P.x + (P.hoja / 5) * i;
-    hoja.appendChild(el("line", { x1: x, y1: P.y - 10, x2: x, y2: P.y + 4, class: "hoja-barra" }));
+    const x = P.x + (P.largo / 5) * i;
+    hoja.appendChild(el("line", { x1: x, y1: P.y - 5, x2: x, y2: P.y + 5, class: "hoja-barra" }));
   }
   const t = el("title", {}); t.textContent = "Portón: tocar para abrir o cerrar"; hoja.appendChild(t);
-  hoja.style.cursor = "pointer";
+  hoja.style.transformOrigin = `${P.x}px ${P.y}px`;   // gira sobre la bisagra
   hoja.addEventListener("click", () => {
     const accion = portonAbierto > 50 || portonEstado === "abriendo" ? "cerrar" : "abrir";
     fetch(`${ESP32_URL}/${accion}`, { method: "POST" }).then(consultarEsp32).catch(() => {});
   });
   g.appendChild(hoja);
-  const txt = el("text", { x: P.x, y: P.y + 30, class: "porton-txt", id: "porton-txt" }); txt.textContent = "PORTÓN";
-  const sub = el("text", { x: P.x, y: P.y + 46, class: "porton-sub", id: "porton-sub" });
+  // postes: el de la bisagra y el del cierre
+  g.appendChild(el("rect", { x: P.x - 8, y: P.y - 8, width: 16, height: 16, rx: 2, class: "poste" }));
+  g.appendChild(el("rect", { x: P.x + P.largo + 1, y: P.y - 8, width: 16, height: 16, rx: 2, class: "poste" }));
+  const txt = el("text", { x: P.x - 8, y: P.y + 28, class: "porton-txt", id: "porton-txt" }); txt.textContent = "PORTÓN";
+  const sub = el("text", { x: P.x - 8, y: P.y + 44, class: "porton-sub", id: "porton-sub" });
   g.appendChild(txt); g.appendChild(sub);
 }
 
 function pintarPorton() {
-  const desplazamiento = (PORTON.largo - PORTON.hoja) * portonAbierto / 100;
-  document.getElementById("hoja").setAttribute("transform", `translate(${desplazamiento},0)`);
+  const giro = PORTON.angulo * portonAbierto / 100;
+  document.getElementById("hoja").style.transform = `rotate(${giro}deg)`;
   document.getElementById("porton-sub").textContent = portonEstado
     ? `${portonEstado} · ${portonAbierto}% abierto` : "sin datos";
 }
