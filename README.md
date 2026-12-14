@@ -148,6 +148,14 @@ La página principal (http://riego.local) muestra el panel **AgroCore**: el mapa
 - El portón se dibuja en el mapa y se mueve con el motor. Su ubicación se cambia en `PORTON`, en `mapa/index.html`.
 - **Después de modificar algo en `mapa/`, correr `python3 mapa/generar_header.py`** antes de cargar el programa: genera `riego_esp32/mapa_web.h`, que es la copia del mapa que sirve el ESP32.
 
+#### Demostración en internet
+
+El panel real solo se abre dentro de la red WiFi del ESP32. Para mostrarlo sin la placa hay una copia de demostración en `panel/index.html`, publicada en https://eegallo.github.io/AgroCore/panel/
+
+- Se ve igual que el panel del ESP32, con las dos bombas, el portón y el mapa.
+- **Los datos son simulados**: un programa dentro de la página imita al ESP32 con los mismos tiempos y umbrales. Los botones no mueven nada real.
+- Es una copia: si se cambia el panel en `riego_esp32.ino`, hay que repetir el cambio en `panel/index.html`.
+
 ### Portón
 
 En la página web hay una tarjeta **Portón** con botones **Abrir**, **Cerrar** y **Detener**, el estado y una barra con cuánto está abierto.

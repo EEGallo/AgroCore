@@ -67,6 +67,10 @@ const char MAPA_HTML[] PROGMEM = R"MAPA(<!doctype html>
 // Servido por el ESP32 (http://riego.local/mapa) usa su mismo origen; abierto como archivo usa la IP.
 const ESP32_URL = location.protocol.startsWith("http") ? "" : "http://riego.local";
 const INTERVALO_MS = 3000;
+// Modo demostración (?demo=1): no hay ESP32. El panel de demostración (panel/index.html)
+// le manda el estado simulado con postMessage y recibe los toques sobre el portón.
+const DEMO = new URLSearchParams(location.search).has("demo");
+const ORIGEN = location.origin === "null" ? "*" : location.origin;
 
 const NS = "http://www.w3.org/2000/svg";
 const regadas = new Set();
@@ -139,6 +143,7 @@ function dibujarPorton() {
   hoja.style.transformOrigin = `${P.x}px ${P.y}px`;   // gira sobre la bisagra
   hoja.addEventListener("click", () => {
     const accion = portonAbierto > 50 || portonEstado === "abriendo" ? "cerrar" : "abrir";
+    if (DEMO) { parent.postMessage({ agrocore: "cmd", accion }, ORIGEN); return; }
     fetch(`${ESP32_URL}/${accion}`, { method: "POST" }).then(consultarEsp32).catch(() => {});
   });
   g.appendChild(hoja);
@@ -202,7 +207,22 @@ if (new URLSearchParams(location.search).has("embed")) {
   m.setAttribute("viewBox", "40 110 1540 720");   // recorta el margen vacío alrededor de las parcelas
 }
 dibujar(); dibujarPorton(); pintar(); pintarPorton();
-consultarEsp32(); setInterval(consultarEsp32, INTERVALO_MS);
+if (DEMO) {
+  document.getElementById("estado").textContent = "Demostración · datos simulados";
+  document.getElementById("hoja").style.transition = "transform .3s linear";   // el panel manda la posición seguido
+  addEventListener("message", e => {
+    if ((ORIGEN !== "*" && e.origin !== ORIGEN) || !e.data || e.data.agrocore !== "estado") return;
+    sensores.clear();
+    (e.data.sensores || []).forEach(x => {
+      sensores.set(+x.id, +x.humedad);
+      +x.humedad >= umbral ? regadas.add(+x.id) : regadas.delete(+x.id);
+    });
+    portonAbierto = +e.data.abierto || 0; portonEstado = e.data.porton || "";
+    pintar(); pintarPorton();
+  });
+} else {
+  consultarEsp32(); setInterval(consultarEsp32, INTERVALO_MS);
+}
 </script>
 </body>
 </html>

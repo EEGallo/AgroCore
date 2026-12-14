@@ -185,7 +185,7 @@ const char PAGINA[] PROGMEM = R"HTML(
  button:focus-visible{outline:3px solid var(--fg);outline-offset:2px}
  .on{background:var(--agua)}.off{background:var(--rojo)}.mode{background:#6b7780;flex-basis:100%}.gate{background:var(--porton)}
  .muted{color:var(--muted);font-size:13px}
- @media (max-width:900px){main{grid-template-columns:1fr;grid-template-rows:auto;grid-template-areas:"riego" "porton" "mapa"}#c-mapa{height:75vh}}
+ @media (max-width:900px){html,body{height:auto}main{grid-template-columns:1fr;grid-template-rows:auto;grid-template-areas:"riego" "porton" "mapa"}.card{min-height:auto}#c-mapa{height:75vh}}
 </style></head><body>
 <header>
  <div class="marca">

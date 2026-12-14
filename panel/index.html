@@ -1,0 +1,145 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AgroCore · Demostración del panel</title>
+<style>
+ :root{--bg:#eef3ef;--card:#fff;--fg:#1d2a24;--muted:#5b6b63;--line:#d5e0da;--verde:#3a8f55;--agua:#2f7fc1;--porton:#c9802c;--rojo:#c4473a}
+ *{box-sizing:border-box}
+ html,body{height:100%;margin:0}
+ body{font-family:system-ui,"Segoe UI",sans-serif;background:var(--bg);color:var(--fg);display:flex;flex-direction:column}
+ header{display:flex;align-items:center;gap:14px;padding:10px 20px;background:var(--card);border-bottom:1px solid var(--line)}
+ .marca{display:flex;align-items:center;gap:12px}
+ .marca b{font-size:24px;letter-spacing:.5px}.marca b span{color:var(--verde)}
+ .marca small{display:block;font-size:12px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase}
+ #conn{margin-left:auto;font-size:13px;color:var(--muted)}
+ main{flex:1;min-height:0;display:grid;gap:16px;padding:16px;grid-template-columns:minmax(0,2.4fr) minmax(300px,1fr);grid-template-rows:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"mapa riego" "mapa porton"}
+ .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;display:flex;flex-direction:column;gap:10px;min-height:0}
+ .card h2{margin:0;font-size:16px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);font-weight:600}
+ #c-mapa{grid-area:mapa;padding:12px}#c-riego{grid-area:riego}#c-porton{grid-area:porton}
+ #c-mapa .top{display:flex;justify-content:space-between;align-items:center;padding:0 6px}
+ #c-mapa a{font-size:13px;color:var(--agua)}
+ iframe{flex:1;width:100%;border:0;border-radius:10px;min-height:0}
+ .big{font-size:56px;font-weight:700;line-height:1}
+ .bar{height:14px;background:var(--line);border-radius:7px;overflow:hidden}
+ .fill{height:100%;background:var(--verde);transition:width .5s}
+ .st{font-size:15px}
+ .btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto}
+ button{flex:1 1 40%;font-size:16px;padding:11px;border:0;border-radius:10px;color:#fff;cursor:pointer}
+ button:focus-visible{outline:3px solid var(--fg);outline-offset:2px}
+ .on{background:var(--agua)}.off{background:var(--rojo)}.mode{background:#6b7780;flex-basis:100%}.gate{background:var(--porton)}
+ .muted{color:var(--muted);font-size:13px}
+ .aviso{margin:0;padding:8px 20px;background:#fff3d6;color:#6b4a00;border-bottom:1px solid #e6cf94;font-size:14px}
+ .aviso b{font-weight:700}
+ @media (max-width:900px){html,body{height:auto}main{grid-template-columns:1fr;grid-template-rows:auto;grid-template-areas:"riego" "porton" "mapa"}.card{min-height:auto}#c-mapa{height:75vh}}
+</style></head><body>
+<header>
+ <div class="marca">
+  <svg width="44" height="44" viewBox="0 0 64 64" aria-hidden="true">
+   <circle cx="32" cy="32" r="30" fill="#3a8f55"/>
+   <path d="M32 50V26" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+   <path d="M32 34c-10 0-14-8-14-14 8 0 14 4 14 14z" fill="#cde8d4"/>
+   <path d="M32 30c0-10 6-15 14-15 0 8-4 15-14 15z" fill="#fff"/>
+   <path d="M44 38c0 0-6 7-6 11a6 6 0 0 0 12 0c0-4-6-11-6-11z" fill="#7cc0f0"/>
+   <path d="M14 50h36" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+  </svg>
+  <div><b>Agro<span>Core</span></b><small>Finca Abuelo Nito</small></div>
+ </div>
+ <div id="conn">conectando…</div>
+</header>
+<p class="aviso"><b>Demostración.</b> Los datos son simulados y los botones no mueven nada real. El panel verdadero lo sirve el ESP32 dentro de la red WiFi de la finca.</p>
+<main>
+ <section class="card" id="c-mapa">
+  <div class="top"><h2>Mapa de la finca</h2><a href="../mapa/" target="_blank">Pantalla completa ↗</a></div>
+  <iframe id="mapa" src="../mapa/?embed=1&amp;demo=1" title="Mapa de la finca"></iframe>
+ </section>
+ <section class="card" id="c-riego">
+  <h2>💧 Riego · Parcela 1 Pinot Noir</h2>
+  <div class="big" id="h">--%</div>
+  <div class="bar"><div class="fill" id="f" style="width:0"></div></div>
+  <div class="st">Bombas: <b id="b">--</b> · Modo: <b id="m">--</b></div>
+  <div class="muted">ADC: <span id="a">--</span> · lectura simulada</div>
+  <div class="btns">
+   <button class="on" onclick="cmd('regar')">Regar (10 s c/u)</button>
+   <button class="off" onclick="cmd('parar')">Parar</button>
+   <button class="on" onclick="cmd('regar?bomba=1')">Solo bomba 1 (10 s)</button>
+   <button class="on" onclick="cmd('regar?bomba=2')">Solo bomba 2 (10 s)</button>
+   <button class="mode" onclick="cmd('modo')">Cambiar modo auto/manual</button>
+  </div>
+ </section>
+ <section class="card" id="c-porton">
+  <h2>🚪 Portón</h2>
+  <div class="big" id="pe" style="font-size:36px">--</div>
+  <div class="bar"><div class="fill" id="pf" style="width:0;background:var(--porton)"></div></div>
+  <div class="muted"><span id="pp">0</span>% abierto</div>
+  <div class="btns">
+   <button class="gate" onclick="cmd('abrir')">Abrir</button>
+   <button class="gate" onclick="cmd('cerrar')">Cerrar</button>
+   <button class="off mode" onclick="cmd('detener')">Detener</button>
+  </div>
+ </section>
+</main>
+<script>
+// Simulador del ESP32: repite la lógica de riego_esp32.ino con datos inventados.
+// No habla con ninguna placa. Los tiempos y umbrales son los mismos del programa real;
+// solo la tierra se seca y se moja más rápido que en la realidad, para que se vea.
+const S={UMBRAL_ENCENDER:35,UMBRAL_APAGAR:60,RIEGO_MAX_MS:15000,MANUAL_MS:10000,ENTRE_BOMBAS_MS:1000,
+ PAUSA_MS:10000,RECORRIDO_MS:1900,VALOR_SECO:3200,VALOR_MOJADO:1280,SECADO:0.5,MOJADO:1.0};
+let humedad=40,modoAuto=true,bombaEncendida=false,bombaActiva=0,soloBomba=0,cicloManual=false;
+let inicioTurno=0,duracionRiego=0,finRiego=0,pos=0,destino=0,ultimo=performance.now();
+const ORIGEN=location.origin==='null'?'*':location.origin;
+
+function setBomba(on,duracion,solo,manual){
+ bombaEncendida=on;soloBomba=on?(solo||0):0;cicloManual=on&&!!manual;
+ if(on){duracionRiego=duracion;bombaActiva=solo===2?2:1;inicioTurno=performance.now();}
+ else{bombaActiva=0;finRiego=performance.now();}
+}
+function estadoPorton(){
+ if(pos<destino)return'abriendo';if(pos>destino)return'cerrando';
+ if(pos<=0)return'cerrado';if(pos>=100)return'abierto';return'detenido';
+}
+function cmd(c){
+ if(c==='regar')setBomba(true,S.MANUAL_MS,0,true);
+ else if(c==='regar?bomba=1')setBomba(true,S.MANUAL_MS,1,true);
+ else if(c==='regar?bomba=2')setBomba(true,S.MANUAL_MS,2,true);
+ else if(c==='parar')setBomba(false);
+ else if(c==='modo')modoAuto=!modoAuto;
+ else if(c==='abrir')destino=100;
+ else if(c==='cerrar')destino=0;
+ else if(c==='detener')destino=pos;
+ pintar();
+}
+function paso(){
+ const ahora=performance.now(),dt=Math.min((ahora-ultimo)/1000,1);ultimo=ahora;
+ humedad=Math.max(0,Math.min(100,humedad+(bombaActiva>0?S.MOJADO:-S.SECADO)*dt));
+ if(bombaEncendida){            // turnos: bomba 1, un segundo de espera y bomba 2
+  const t=ahora-inicioTurno;
+  if(soloBomba&&t>=duracionRiego)setBomba(false);
+  else if(bombaActiva===1&&t>=duracionRiego){bombaActiva=-2;inicioTurno=ahora;}
+  else if(bombaActiva===-2&&t>=S.ENTRE_BOMBAS_MS){bombaActiva=2;inicioTurno=ahora;}
+  else if(bombaActiva===2&&t>=duracionRiego)setBomba(false);
+ }
+ if(bombaEncendida){            // riego automático
+  if(modoAuto&&!cicloManual&&humedad>=S.UMBRAL_APAGAR)setBomba(false);
+ }else if(modoAuto&&humedad<S.UMBRAL_ENCENDER&&(finRiego===0||ahora-finRiego>=S.PAUSA_MS))setBomba(true,S.RIEGO_MAX_MS,0,false);
+ if(pos!==destino){             // portón
+  const p=dt*1000*100/S.RECORRIDO_MS;
+  pos=pos<destino?Math.min(pos+p,destino):Math.max(pos-p,destino);
+ }
+ pintar();
+}
+function pintar(){
+ const hum=Math.round(humedad),ab=Math.round(pos),ep=estadoPorton();
+ h.textContent=hum+'%';f.style.width=hum+'%';
+ b.textContent=bombaEncendida?(bombaActiva>0?'regando bomba '+bombaActiva:'cambiando de bomba'):'apagadas';
+ m.textContent=modoAuto?'AUTO':'MANUAL';
+ a.textContent=Math.round(S.VALOR_SECO-(S.VALOR_SECO-S.VALOR_MOJADO)*humedad/100);
+ pe.textContent=ep.toUpperCase();pf.style.width=ab+'%';pp.textContent=ab;
+ const w=document.getElementById('mapa').contentWindow;
+ if(w)w.postMessage({agrocore:'estado',sensores:[{id:1,humedad:hum}],porton:ep,abierto:ab},ORIGEN);
+}
+addEventListener('message',e=>{   // tocar el portón en el mapa
+ if((ORIGEN!=='*'&&e.origin!==ORIGEN)||!e.data||e.data.agrocore!=='cmd')return;
+ if(e.data.accion==='abrir'||e.data.accion==='cerrar')cmd(e.data.accion);
+});
+conn.textContent='● demostración · datos simulados';conn.style.color='#a86a00';
+pintar();setInterval(paso,100);
+</script></body></html>
